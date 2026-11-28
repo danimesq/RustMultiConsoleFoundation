@@ -14,9 +14,9 @@ The primary consumer is [StreetChavesRust](https://github.com/danimesq/StreetCha
 
 ## 🌈 2. Support terminology and compiler reality
 
-The Rust target is `armv6k-nintendo-3ds`, classified by upstream Rust as Tier 3. Tier 3 means the target is recognized but is not guaranteed the same build/test guarantees as higher tiers. Its upstream `std` status is marked as unknown/work in progress. Do not claim that a standard prebuilt `std` is universally available or that every crate using `std` will compile.
+The Rust target is `armv6k-nintendo-3ds`, classified by upstream Rust as Tier 3. Tier 3 means the target is recognized but is not guaranteed the same build/test guarantees as higher tiers. Upstream documents `std` as partially supported and mostly working, but some APIs are unimplemented (for example `std::process`). Rust does not ship precompiled target artifacts; `cargo-3ds` is the recommended workflow and uses `build-std`. Dynamic linking and the default Rust test runner are not supported, and the standard-library test suite is not yet supported. Do not assume every crate using `std` will compile.
 
-The Rust3DS ecosystem provides target-specific integration, bindings and Cargo tooling. This makes a practical homebrew path available, but it does not make this Foundation backend implemented.
+The Rust3DS ecosystem provides target-specific integration, bindings and Cargo tooling. The upstream target guide documents the need for devkitARM-provided target libc and helper crates such as `pthread-3ds` and `shim-3ds` for selected `std` APIs. This makes a practical homebrew path available, but it does not make this Foundation backend implemented.
 
 Use separate status labels:
 - **Target exists:** rustc knows the target.
@@ -40,8 +40,9 @@ This is a candidate inventory. Before adding dependencies to the workspace, pin 
 | Rust target | `armv6k-nintendo-3ds` | ARMv6K/Horizon target | Required |
 | Toolchain | devkitARM + devkitPro `3ds-dev` | Cross-linker, C toolchain and native 3DS libraries | Required external prerequisite |
 | Cargo integration | `cargo-3ds` | Target build/run/test workflow and `.3dsx` packaging | Required for initial workflow |
-| System API | `ctru-rs` (`ctru`) | Safe Rust interface to Horizon services | Required |
+| System API | `ctru-rs` / crate `ctru` | Safe Rust interface to Horizon services | Required |
 | Low-level bindings | `ctru-sys` | Bindings to libctru; isolate unsafe usage | Required underneath/high-level escape hatch |
+| `std` compatibility helpers | `pthread-3ds`, `shim-3ds`, and related Rust3DS helper crates | Supply selected libc/pthread APIs needed by portions of `std` | Needed only for the chosen `std` profile; confirm cargo-3ds dependency setup |
 | Native system library | `libctru` | Graphics, HID, filesystem, lifecycle and system services | Required underneath |
 | GPU API | `citro3d` | PICA200 GPU/rendering interface | Required for accelerated rendering |
 | Rust GPU wrappers | `citro3d-rs` | Rust bindings/wrappers around citro3d | Candidate; audit maturity/API coverage |
