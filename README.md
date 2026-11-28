@@ -73,6 +73,7 @@ See [Foundation WebAssembly export and browser runtime](docs/web-canvas2d-webaud
 - [Foundation runtime API](docs/foundation-runtime-api.md)
 - [Native SDL3 host](docs/native-sdl3-host.md)
 - [Multi-console foundation: architecture and scope](docs/multi-console-foundation.md)
+- [Nintendo 3DS backend and multi-display plan](docs/nintendo-3ds-backend.md) — Rust3DS toolchain, dependency inventory, dual-display/touch contracts, PICA200 graphics, NDSP audio and staged hardware validation.
 - [Multi-backend platform abstraction and target-specific SDL selection](docs/multi-backend-platform-abstraction.md)
 - [Reproducible builds: architecture and implementation plan](docs/reproducible-builds-plan.md)
 - [Target platform and toolchain matrix](docs/target-platform-matrix.md)
