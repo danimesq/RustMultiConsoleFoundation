@@ -35,7 +35,7 @@ See [Legacy Windows: Rust and SDL compatibility](legacy-windows-sdl-rust.md) for
 | Game Boy / Game Boy Color | Rust-GB / custom SM83 compiler path | Custom compiler / early | [rust-gb](https://github.com/zlfn/rust-gb) describes a custom Rust/LLVM backend for SM83 and explicitly characterizes the project as early-stage. The SM83 is related to, but not interchangeable with, a generic Z80 target. |
 | Game Boy Advance | agb | Established ecosystem | [agb](https://github.com/agbrs/agb) provides a Rust game library, sprite/background/audio importing, fixed-point helpers, and core/alloc-oriented support. It is the strongest initial Rust-native retro-console candidate in this review. |
 | Nintendo DS | nds-rs / libnds bindings | Promising experimental SDK | [nds-rs](https://github.com/BlueTheDuck/nds-rs) provides Rust abstractions and bindings around libnds. SDL's old DS support is not a substitute for a maintained native SDK. |
-| Nintendo 3DS | rustc armv6k-nintendo-3ds + ctru-rs + cargo-3ds | Established ecosystem, Tier 3 compiler target | The Rust target is Tier 3, cross-compiled, emits ELF, has partially working std, and depends on devkitARM/libctru support for OS APIs. Dynamic linking and standard test support are limited. See the [official target documentation](https://doc.rust-lang.org/rustc/platform-support/armv6k-nintendo-3ds.html) and [Rust3DS](https://github.com/rust3ds). |
+| Nintendo 3DS | rustc `armv6k-nintendo-3ds` + Rust3DS (`ctru-rs`) + `cargo-3ds` | Established ecosystem, Tier 3 compiler target; Foundation backend not yet implemented | Upstream documents `std` as partially supported and mostly working, but some APIs are unimplemented; Rust does not ship precompiled target artifacts, `cargo-3ds` uses `build-std`, dynamic linking and the default test runner are unsupported, and the `std` test suite is not yet supported. Requires devkitARM/libctru integration. See the [official target documentation](https://doc.rust-lang.org/rustc/platform-support/armv6k-nintendo-3ds.html) and [Rust3DS](https://github.com/rust3ds). |
 | Nintendo 64 | libdragon-rs / N64 Rust toolchain projects | Promising experimental SDK | [libdragon-rs](https://github.com/sarchar/libdragon-rs) provides safe and unsafe bindings, build tools, examples, and N64 ROM output. [n64.dev](https://n64.dev/) tracks a broader Rust toolchain ecosystem. Validate the selected libdragon revision and artifact on emulator and hardware. |
 | GameCube | libogc bindings or direct Rust devkit work | Promising experimental | PowerPC similarity with Wii is helpful, but GameCube support must be tested independently. Do not infer complete compatibility from shared processor family alone. |
 | Wii | ogc-rs / libogc; investigate pure-Rust alternatives | Promising experimental SDK | [ogc-rs](https://github.com/rust-wii/ogc-rs) wraps devkitPro's libogc, with low-level bindings and a safer wrapper. [devkit-dol](https://github.com/commie-caden/devkit-dol) is another experimental pure-Rust direction for GameCube/Wii. Check the maturity of each before choosing a dependency. |
@@ -72,11 +72,11 @@ See [Legacy Windows: Rust and SDL compatibility](legacy-windows-sdl-rust.md) for
 The first development wave should prefer platforms with an existing Rust SDK, a tractable asset path, and accessible emulator/hardware validation:
 
 1. Desktop native and web builds establish the shared gameplay contracts.
-2. GBA gives the project a relatively concrete Rust game framework and a constrained 2D target.
-3. PSP, 3DS, and N64 offer identifiable Rust ecosystems worth prototyping.
-4. PS1, Wii/GameCube, and NDS are promising experiments that need focused SDK and game-level checks.
+2. **Nintendo 3DS is the first console vertical slice**, because a physical device is available for direct validation; use Rust3DS, `ctru-rs` and `cargo-3ds`, and validate dual displays as a first-class capability.
+3. GBA and PSP remain strong follow-up candidates with identifiable Rust game SDKs.
+4. N64, PS1, Wii/GameCube and NDS remain promising experiments requiring focused SDK and game-level checks.
 5. PS2 and PS3 remain experimental until their graphics/audio/runtime paths are proven.
-6. SMS, Atari 2600, NES, Game Boy, SNES, and Mega Drive need target-specific ROM/compiler/assembly strategies.
+6. SMS, Atari 2600, NES, Game Boy, SNES and Mega Drive need target-specific ROM/compiler/assembly strategies.
 7. Windows 98 and XP are separate legacy desktop profiles, not console targets.
 
 The order can change when an existing project or game-specific asset pipeline makes a different target materially cheaper.
