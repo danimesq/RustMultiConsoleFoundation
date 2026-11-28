@@ -51,9 +51,9 @@ Develop Windows XP and Windows 98 independently.
 
 Recommended initial experiments:
 
-1. **GBA:** use agb to build a small sample with input, sprites, sound, and ROM packaging.
-2. **PSP:** pin one rust-psp SDK fork and build a minimal EBOOT.PBP with video, input, and audio.
-3. **3DS:** build through the official Rust 3DS target ecosystem, ctru-rs, and cargo-3ds.
+1. **Nintendo 3DS:** first console slice, using the available physical device. Build a minimal `.3dsx` with Rust3DS, `ctru-rs` and `cargo-3ds`; prove separate top/bottom rendering, touchscreen input and lifecycle before game integration.
+2. **GBA:** use agb to build a small sample with input, sprites, sound, and ROM packaging.
+3. **PSP:** pin one rust-psp SDK fork and build a minimal EBOOT.PBP with video, input, and audio.
 4. **N64:** use libdragon-rs for a minimal ROM and validate the selected toolchain.
 5. **PS1:** use PSoXide to build a minimal PS-X EXE and disc image, then test rendering and timing.
 
