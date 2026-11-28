@@ -283,3 +283,108 @@ Bevy remains optional. ECS/scheduling can be evaluated for headless or target-in
 - [3DS examples](https://github.com/devkitPro/3ds-examples)
 
 Review current release versions, revisions, licenses, native dependencies and actual target compatibility before enabling or vendoring any package.
+
+
+## 🌈 7A. Networking, Internet and local wireless
+
+The Nintendo 3DS official online-service shutdown does not disable all Internet access for homebrew. Independently developed homebrew applications can still use network connectivity; Pretendo and other self-operated services are separate from Nintendo's retired game servers.
+
+Foundation should expose a transport-neutral networking boundary and keep the native 3DS networking implementation behind it.
+
+### 🌈 7A.1 Native 3DS network services
+
+| Service | API / candidate | Intended role |
+|---|---|---|
+| IP sockets | ctru-rs `services::soc::Soc` / libctru SOC | TCP/UDP and general IP networking |
+| HTTP(S) | libctru HTTPC / SSLC or a separately validated Rust HTTP/TLS stack | Small REST/service requests and downloads |
+| Local wireless | ctru-rs `services::uds::Uds` | Nearby 3DS-to-3DS multiplayer or direct local exchange |
+| Network discovery | mDNS or explicit invite/address exchange | Optional LAN discovery; validate multicast behavior on hardware |
+| Secure identity/entropy | 3DS OS/libctru entropy and a verified `getrandom` integration | Keys and nonces; never substitute timestamps or predictable PRNGs |
+
+The ctru-rs service model uses RAII/lifetimes: keep the `Soc` service handle alive for as long as socket communication is active. Do not leak its reserved context buffer or raw handles to consumers.
+
+References:
+- [ctru-rs service overview](https://rust3ds.github.io/ctru-rs/crates/src/ctru/services/mod.rs.html)
+- [ctru-rs SOC service](https://rust3ds.github.io/ctru-rs/crates/ctru/services/soc/index.html)
+- [libctru SOC socket service](https://github.com/devkitPro/libctru/blob/master/libctru/include/3ds/services/soc.h)
+- [ctru-rs UDS service](https://rust3ds.github.io/ctru-rs/crates/ctru/services/uds/index.html)
+
+### 🌈 7A.2 Proposed Foundation network contract
+
+Design an optional, platform-neutral service (candidate module/crate name: `foundation-network`). It should not make networking a mandatory dependency of every game or every target.
+
+The contract should cover:
+- transport-neutral peer/session identity handles;
+- connect/listen/close lifecycle and cancellation;
+- reliable ordered message channels;
+- bounded unreliable datagrams where a backend supports them;
+- explicit local-network vs Internet capabilities;
+- invitation/address input and optional discovery results;
+- peer authentication metadata and application-level authorization hooks;
+- timeouts, queue/payload limits, reconnect and diagnostic events;
+- a deterministic fake transport for unit tests.
+
+Do not freeze a public API until one desktop transport and one target transport have been prototyped. Avoid exposing Iroh types, Tokio types, socket descriptors, ctru service handles or Pretendo protocol structs in the portable API.
+
+### 🌈 7A.3 Iroh adapter evaluation
+
+[Iroh](https://docs.rs/iroh/latest/iroh/) is the leading candidate for authenticated peer identity, QUIC streams, optional datagrams, NAT traversal and relay fallback. Keep it optional and feature-gated.
+
+Candidate structure (not a required immediate crate split):
+
+```text
+foundation-network/          # transport-neutral sessions/messages
+foundation-network-iroh/     # optional Iroh endpoint/QUIC/relay adapter
+foundation-network-3ds/      # SOC and UDS native adapters
+network-gateway/             # optional bridge if direct Iroh cannot run on 3DS
+```
+
+The first experiment must attempt direct Iroh support on `armv6k-nintendo-3ds`. Validate, in order:
+1. Compile Iroh and its transitive dependencies with the pinned 3DS toolchain.
+2. Verify the selected Tokio executor/task/thread model.
+3. Verify UDP socket bind/send/receive, timeouts and cleanup through SOC.
+4. Verify DNS/address lookup, TLS certificate validation and secure entropy.
+5. Establish a QUIC connection between two local devices.
+6. Establish an Internet connection with direct-path and relay-only cases.
+7. Measure memory, CPU, RTT, packet loss, sustained stability and battery use.
+
+Iroh is built around QUIC and direct connectivity/relay fallback. The existence of SOC sockets makes the experiment plausible, but does not prove the 3DS socket/runtime/TLS stack meets Iroh's complete requirements. The target's `std` support is partial and the actual threading, UDP, entropy and TLS paths must be validated.
+
+**Fallback:** if direct Iroh is not viable, prototype a small gateway that accepts a transport actually supported by the 3DS SOC stack and connects onward to Iroh or an authoritative match service. This is a protocol bridge with an extra hop and trust boundary, not direct Iroh on the console. Keep the application messages transport-neutral.
+
+Do not require `iroh-gossip` for the first 1v1 session. Evaluate it only if group presence/lobbies later justify its overhead. mDNS is optional and must have manual-invite fallback.
+
+### 🌈 7A.4 Pretendo interoperability
+
+[Pretendo Network](https://pretendo.network/) is a community replacement for Nintendo Network services for compatible titles. Its [developer documentation](https://developer.pretendo.network/) describes NEX, PRUDP and RMC and server-side libraries. This is not a generic service that automatically hosts any new homebrew game.
+
+Foundation should:
+- keep Pretendo-specific protocol code outside the core network contract;
+- document protocol/service boundaries if a future consumer requests Pretendo interoperability;
+- require a concrete supported game/service path or explicit collaboration with Pretendo maintainers;
+- never require Nimbus, PNID or modified Nintendo system services for a consumer's own independent server;
+- keep independent server and Iroh-based networking available if Pretendo does not support the title.
+
+Do not infer that Pretendo's existing Friends, account, lobby or game-server implementation can be reused by a new homebrew title without checking its documented protocol and maintainers' guidance.
+
+### 🌈 7A.5 Network security
+
+- Treat all remote data as untrusted.
+- Use cryptographically secure randomness for endpoint identities, match tickets and nonces.
+- Verify TLS certificates; never copy examples that disable certificate verification into production.
+- Bound packet, stream, queue and replay sizes.
+- Keep authorization and match rules in the application/service, not in a relay.
+- Do not store PNID/Nintendo credentials or account secrets in generic Foundation networking.
+- Allow offline play and graceful feature disablement when the network is unavailable.
+
+## 🌈 7B. Network validation phases
+
+1. **SOC smoke test:** initialize the service, resolve a known host, establish TCP and UDP sockets, exchange bounded payloads, then close cleanly.
+2. **UDS smoke test:** discover/connect two nearby consoles and exchange a small versioned message.
+3. **Desktop Iroh baseline:** two local processes, LAN direct path, Internet direct/relay cases.
+4. **3DS Iroh feasibility:** compile and run a minimal Iroh endpoint on real hardware; test direct path and relay; measure limits.
+5. **Gateway decision:** only if direct Iroh fails, prove a documented SOC-to-Iroh bridge.
+6. **Pretendo review:** map a proposed integration to documented NEX/PRUDP/RMC components and obtain technical guidance before writing an adapter.
+7. **Consumer test:** run a StreetChaves test match using Foundation services without adding networking imports to `FightSimulation`.
+
+A successful socket smoke test is not an Iroh compatibility result. A successful Iroh build is not an online-game result. Report each stage independently.
