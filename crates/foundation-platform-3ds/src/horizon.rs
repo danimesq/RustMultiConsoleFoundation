@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ctru::linear::{LinearAllocation, LinearAllocator};
 use ctru::services::apt::Apt;
 use ctru::services::gfx::{Flush, Gfx, Screen, Swap};
 use ctru::services::gspgpu::FramebufferFormat;
 use ctru::services::hid::{Hid, KeyPad};
-use ctru::linear::{LinearAllocation, LinearAllocator};
 use ctru::services::ndsp::{
     wave::{Status as WaveStatus, Wave},
     AudioFormat, AudioMix, InterpolationType, Ndsp, OutputMode,
@@ -149,9 +149,9 @@ impl ThreeDsHost {
     fn require_ndsp(&self) -> Result<&Ndsp, RuntimeError> {
         self.ndsp.as_ref().ok_or_else(|| {
             RuntimeError::Host(
-                self.ndsp_error.clone().unwrap_or_else(|| {
-                    "Nintendo 3DS NDSP service is unavailable".to_owned()
-                }),
+                self.ndsp_error
+                    .clone()
+                    .unwrap_or_else(|| "Nintendo 3DS NDSP service is unavailable".to_owned()),
             )
         })
     }
@@ -182,9 +182,7 @@ impl ThreeDsHost {
         while index < self.active_waves.len() {
             if self.active_waves[index].clip == Some(clip) {
                 let channel_id = self.active_waves[index].channel_id;
-                ndsp.channel(channel_id)
-                    .map_err(host_error)?
-                    .clear_queue();
+                ndsp.channel(channel_id).map_err(host_error)?.clear_queue();
                 self.active_waves.remove(index);
             } else {
                 index += 1;
@@ -196,9 +194,7 @@ impl ThreeDsHost {
     fn stop_all_audio(&mut self) -> Result<(), RuntimeError> {
         let ndsp = self.require_ndsp()?;
         for channel_id in 0..NDSP_CHANNELS {
-            ndsp.channel(channel_id)
-                .map_err(host_error)?
-                .clear_queue();
+            ndsp.channel(channel_id).map_err(host_error)?.clear_queue();
         }
         self.active_waves.clear();
         Ok(())
@@ -231,7 +227,10 @@ impl ThreeDsHost {
             })
             .unwrap_or_else(|| {
                 // A 3DS has 24 NDSP channels. Reclaim the oldest active voice when full.
-                self.active_waves.first().map(|active| active.channel_id).unwrap_or(0)
+                self.active_waves
+                    .first()
+                    .map(|active| active.channel_id)
+                    .unwrap_or(0)
             });
 
         if let Some(index) = self
@@ -303,7 +302,14 @@ impl ThreeDsHost {
     fn player_input(held: KeyPad, down: KeyPad, up: KeyPad) -> PlayerInputSnapshot {
         // StreetChaves' four attack slots map to A/B/X/Y. L and R are
         // auxiliary preview buttons and remain outside the combat action slots.
-        let keys = [KeyPad::A, KeyPad::B, KeyPad::X, KeyPad::Y, KeyPad::L, KeyPad::R];
+        let keys = [
+            KeyPad::A,
+            KeyPad::B,
+            KeyPad::X,
+            KeyPad::Y,
+            KeyPad::L,
+            KeyPad::R,
+        ];
         let mut snapshot = PlayerInputSnapshot {
             direction: Self::direction(held),
             ..PlayerInputSnapshot::default()
@@ -453,14 +459,9 @@ impl RuntimeHost for ThreeDsHost {
                 false,
             ),
             AudioRequest::PlayClip { clip, looped } => {
-                let pcm = self
-                    .audio_clips
-                    .get(clip)
-                    .cloned()
-                    .ok_or_else(|| RuntimeError::Host(format!(
-                        "unknown 3DS audio clip ID {}",
-                        clip.0
-                    )))?;
+                let pcm = self.audio_clips.get(clip).cloned().ok_or_else(|| {
+                    RuntimeError::Host(format!("unknown 3DS audio clip ID {}", clip.0))
+                })?;
                 self.play_pcm(Some(*clip), pcm, *looped)
             }
             AudioRequest::StopClip { clip } => self.stop_clip(*clip),
