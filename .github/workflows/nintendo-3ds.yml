@@ -1,0 +1,43 @@
+name: Nintendo 3DS cross-build
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "crates/foundation-runtime/**"
+      - "crates/foundation-platform-3ds/**"
+      - ".github/workflows/nintendo-3ds.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "crates/foundation-runtime/**"
+      - "crates/foundation-platform-3ds/**"
+      - ".github/workflows/nintendo-3ds.yml"
+  workflow_dispatch:
+
+jobs:
+  build-3dsx:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust 3DS toolchain
+        uses: rust3ds/test-runner/setup@v1
+        with:
+          toolchain: nightly
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Build dual-screen homebrew executable
+        run: cargo 3ds build --package foundation-platform-3ds --features ctru --example dual_screen_smoke --release
+
+      - name: Upload .3dsx artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-3ds-dual-screen-smoke
+          path: target/armv6k-nintendo-3ds/release/dual_screen_smoke.3dsx
+          if-no-files-found: error
