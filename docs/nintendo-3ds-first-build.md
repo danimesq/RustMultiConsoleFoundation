@@ -91,7 +91,7 @@ A physical console run is still required to verify framebuffer orientation, visi
 
 ## 🌈 About .3dsx, .cia and .3ds
 
-cargo-3ds build creates a homebrew .3dsx executable. It does not create a retail game-card image. To make an installable Home Menu package, a later packaging step can use the generated target ELF plus an icon, banner and Makerom metadata to create a test-target CIA. To create a CCI/.3ds container, Makerom can wrap a CXI/NCCH executable in an NCSD/CCI image. This is a packaging step separate from Rust compilation; a test-target image is not a retail-signed Nintendo game card.
+cargo-3ds build creates a homebrew .3dsx executable. It does not create a retail game-card image. Foundation now provides that separate packaging step through the `foundation-3ds-packager` CLI. It accepts the cargo-3ds target ELF and the same staged RomFS tree, creates the RomFS archive with dnasdw/3dstool, generates the homebrew RSF, then invokes Makerom for both test-target CIA and CCI/NCSD (.3ds) outputs. The original .3dsx remains independently usable. These test-target images are not retail-signed Nintendo game cards. See [Nintendo 3DS CCI/CIA packaging](nintendo-3ds-cci-cia-packaging.md) for configuration and commands.
 
 Useful background:
 
@@ -104,7 +104,7 @@ Useful background:
 1. Verify the dual-screen image and NDSP diagnostic beep on physical hardware.
 2. Add the citro3d/PICA200 accelerated renderer as an optional backend.
 3. Extend the 3DS host's storage and RomFS/save-data support.
-4. Add a separate Makerom packaging workflow for test-target CIA and CCI outputs after the homebrew .3dsx is stable.
+4. Integrate the Foundation-owned CCI/CIA packager into consumer CI and verify the resulting images on Azahar and physical hardware.
 
 
 ## 🌈 Bundled read-only assets (RomFS)
@@ -112,3 +112,10 @@ Useful background:
 `ThreeDsHost::new()` now attempts to mount the application's embedded RomFS and keeps the mount alive for the lifetime of the host. Consumers can inspect `romfs_is_mounted()` and `romfs_initialization_error()` for diagnostics. The mount is optional at the Foundation layer so generic dual-screen smoke applications can still run without packaged files; game consumers may read their files with ordinary `std::fs` paths such as `romfs:/game/Dados/Recursos.ini`.
 
 RomFS creation remains the responsibility of the consuming application's build/package pipeline. `.3dsx` applications can let `cargo-3ds` build the configured `romfs_dir`; Makerom consumers must pass a binary created from the same directory using `3dstool -cvtf romfs romfs.bin --romfs-dir romfs`, then provide it with Makerom's `-romfs romfs.bin` argument.
+
+
+## 🌈 Foundation-owned CCI/CIA packaging
+
+The shared implementation now lives in `crates/foundation-packaging/src/three_ds.rs` with the `foundation-3ds-packager` CLI. It owns RomFS archive creation, homebrew RSF generation, Makerom invocation for CCI and CIA, and non-empty output validation. Consumer repositories provide only their build output, RomFS resources and target metadata.
+
+See [the packaging guide](nintendo-3ds-cci-cia-packaging.md).
