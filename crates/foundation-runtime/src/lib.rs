@@ -3,6 +3,7 @@
 //! Game consumers depend on these types, not SDL, Orbital, browser, or console SDKs.
 //! The optional native-sdl3 feature supplies one concrete desktop host.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Shared, backend-neutral PCM mixer. It has no windowing or device dependency.
@@ -278,6 +279,62 @@ pub struct FrameOutput {
     pub audio: Vec<AudioRequest>,
 }
 
+
+/// Stable, backend-neutral identifier for one logical display surface.
+///
+/// IDs describe presentation destinations, not physical screen names. A single-screen
+/// host normally exposes the primary constant; a dual-screen host may expose both constants.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DisplayId(pub u16);
+
+impl DisplayId {
+    /// Main presentation surface.
+    pub const PRIMARY: Self = Self(0);
+    /// Secondary presentation surface.
+    pub const SECONDARY: Self = Self(1);
+}
+
+/// Native dimensions and optional features for one host display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisplayDescriptor {
+    pub id: DisplayId,
+    pub width: u32,
+    pub height: u32,
+    pub touch: bool,
+    /// Whether this display can currently accept stereoscopic view output.
+    pub stereoscopic: bool,
+}
+
+/// Renderer-neutral drawing commands targeted at one logical display.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DisplayFrameOutput {
+    pub display: DisplayId,
+    pub draw_commands: Vec<DrawCommand>,
+}
+
+/// One frame of output for a host with one or more displays.
+///
+/// Audio remains frame-scoped rather than display-scoped because it is shared by
+/// the host device. Consumers should omit displays they do not need to redraw.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MultiDisplayFrameOutput {
+    pub displays: Vec<DisplayFrameOutput>,
+    pub audio: Vec<AudioRequest>,
+}
+
+/// Optional extension implemented by hosts that expose more than one display.
+///
+/// This is separate from RuntimeHost so existing SDL3, Canvas and third-party
+/// hosts remain source-compatible. The ordinary Runtime step path continues
+/// to target the host's primary presentation surface.
+pub trait MultiDisplayRuntimeHost: RuntimeHost {
+    /// Return the displays discovered during host initialization.
+    fn displays(&self) -> &[DisplayDescriptor];
+
+    /// Present commands to their matching display IDs.
+    fn present_displays(&mut self, output: &MultiDisplayFrameOutput) -> Result<(), RuntimeError>;
+}
+
 /// Opaque audio clip handle allocated by a host after asset decoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AudioClipId(pub u64);
@@ -289,6 +346,26 @@ pub enum AudioRequest {
     PlayClip { clip: AudioClipId, looped: bool },
     StopClip { clip: AudioClipId },
     StopAll,
+}
+
+
+/// Optional resource-registration extension for hosts that can play decoded PCM.
+///
+/// WAV decoding is shared by all hosts, so consumers can register local game audio
+/// without knowing whether the device is SDL, WebAudio or Nintendo NDSP.
+pub trait AudioClipRegistrar {
+    /// Store canonical 44.1 kHz signed 16-bit interleaved stereo samples.
+    fn register_audio_clip(&mut self, pcm: Arc<[i16]>) -> Result<AudioClipId, RuntimeError>;
+
+    /// Decode a WAV through Foundation's shared decoder, then register its PCM.
+    fn register_wav_bytes(
+        &mut self,
+        bytes: &[u8],
+        volume_percent: i32,
+    ) -> Result<AudioClipId, RuntimeError> {
+        let pcm = audio::decode_wav_pcm(bytes, volume_percent).map_err(RuntimeError::Host)?;
+        self.register_audio_clip(Arc::from(pcm))
+    }
 }
 
 /// Context passed to the consumer's per-frame update callback.
@@ -417,6 +494,38 @@ impl<H: RuntimeHost> Runtime<H> {
         self.last_frame_at = now;
         Ok(context)
     }
+
+    /// Poll input, update the consumer, dispatch audio and present one frame
+    /// across one or more displays.
+    ///
+    /// This method is available only when the selected host implements
+    /// MultiDisplayRuntimeHost. Existing single-display consumers should keep
+    /// using step.
+    pub fn step_multi_display(
+        &mut self,
+        update: impl FnOnce(&FrameContext) -> MultiDisplayFrameOutput,
+    ) -> Result<FrameContext, RuntimeError>
+    where
+        H: MultiDisplayRuntimeHost,
+    {
+        let now = self.host.now();
+        let input = self.host.poll_input()?;
+        let context = FrameContext {
+            frame_number: self.frame_number,
+            elapsed: now.saturating_sub(self.started_at),
+            delta: now.saturating_sub(self.last_frame_at),
+            input,
+        };
+        let output = update(&context);
+        for request in &output.audio {
+            self.host.audio(request)?;
+        }
+        self.host.present_displays(&output)?;
+        self.frame_number = self.frame_number.saturating_add(1);
+        self.last_frame_at = now;
+        Ok(context)
+    }
+
 }
 
 #[cfg(test)]
@@ -494,6 +603,12 @@ mod tests {
         assert_eq!(frame.delta, Duration::from_millis(16));
         assert_eq!(runtime.host().presentations, 1);
         assert_eq!(runtime.host().audio_requests.len(), 1);
+    }
+
+    #[test]
+    fn default_display_frame_targets_the_primary_display() {
+        let frame = DisplayFrameOutput::default();
+        assert_eq!(frame.display, DisplayId::PRIMARY);
     }
 
     #[test]
