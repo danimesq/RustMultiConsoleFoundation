@@ -54,8 +54,9 @@ See [Legacy Windows: Rust and SDL compatibility](legacy-windows-sdl-rust.md) for
 | Console / family | Candidate route | Evidence level | Notes |
 |---|---|---|---|
 | Sega Mega Drive / Genesis | rust-mega-drive / custom m68k LLVM backend | Custom compiler / experimental | [rust-mega-drive](https://github.com/ricky26/rust-mega-drive) requires a forked LLVM and Rust toolchain for Motorola 68000 code generation. This is not a normal upstream Rust target. |
-| Atari 2600 | Host-side Rust ROM tools; investigate Rust MOS / LLVM-MOS | Custom compiler / ROM pipeline | The 6507 is a 6502-family CPU. [Rust MOS](https://www.llvm-mos.org/wiki/Rust) documents a Rust toolchain effort for MOS 6502-family platforms, including Atari. This does not remove the 2600's severe RAM, ROM, and cycle-timing constraints. A scanline kernel may still require hand-tuned assembly. |
-| NES | Rust MOS / LLVM-MOS | Custom compiler / experimental | The MOS 6502-family backend is relevant, but the NES also requires a correct PPU/APU, mapper, memory and timing strategy. Validate the exact mapper and cartridge format. |
+| Atari 2600 | Foundation-owned host-side Rust ROM compiler; evaluate Rust MOS / LLVM-MOS as one toolchain component | Custom compiler / ROM pipeline | The 6507 is a 6502-family CPU. [Rust MOS](https://www.llvm-mos.org/wiki/Rust) documents a Rust toolchain effort for the MOS 6502 family. A separate TIA-aware asset mapper, object scheduler, cycle-verified scanline kernel and cartridge packager are still required. The external [pong2600_rust](https://github.com/sl4ureano/pong2600_rust) project is a host-side assembler/ROM-generation case study, not a Foundation backend or a vendored dependency. |
+| NES | Rust MOS / LLVM-MOS plus NES-specific runtime and ROM/mapper pipeline | Custom compiler / experimental | The 2A03/2A07 shares a 6502-family CPU lineage, but NES still needs its own PPU/OAM, palettes, nametables, APU, mapper, memory and timing strategy. Validate the exact mapper and cartridge format. |
+| Commodore 64 | Rust MOS / LLVM-MOS or host-side Rust assembler with a dedicated C64 runtime | Custom compiler / experimental | The 6510 is 6502-family compatible, but C64 requires its own VIC-II graphics, SID audio, CIA I/O, memory banking and PRG/cartridge pipeline. Do not reuse Atari 2600 or NES graphics/audio assumptions. |
 | Atari 8-bit computers | Rust MOS / 6502-family backend | Custom compiler / experimental | Investigate per-machine OS, memory map, video, audio, and cartridge/disk formats; do not treat all 6502 Atari systems as interchangeable with Atari 2600. |
 | Game Boy | Custom SM83 route | Early custom compiler | Use the Game Boy-specific route above; it is not automatically covered by Rust MOS. |
 | SNES | Dedicated 65C816 toolchain or assembly-assisted output | Research only | The 65C816 is not simply the same target as a MOS 6502 backend. A dedicated ISA/ABI/runtime and SNES graphics/audio toolchain would be needed. |
@@ -76,7 +77,7 @@ The first development wave should prefer platforms with an existing Rust SDK, a 
 3. GBA and PSP remain strong follow-up candidates with identifiable Rust game SDKs.
 4. N64, PS1, Wii/GameCube and NDS remain promising experiments requiring focused SDK and game-level checks.
 5. PS2 and PS3 remain experimental until their graphics/audio/runtime paths are proven.
-6. SMS, Atari 2600, NES, Game Boy, SNES and Mega Drive need target-specific ROM/compiler/assembly strategies.
+6. SMS, Atari 2600, NES, Commodore 64, Game Boy, SNES and Mega Drive need target-specific ROM/compiler/assembly strategies. Atari 2600, NES and C64 may share selected 6502-family tooling, but their graphics, audio, timing and packaging backends remain independent.
 7. Windows 98 and XP are separate legacy desktop profiles, not console targets.
 
 The order can change when an existing project or game-specific asset pipeline makes a different target materially cheaper.
