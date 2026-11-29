@@ -1,6 +1,11 @@
 # 🌈 Nintendo 3DS first build: Foundation platform and graphics
 
-**Status:** first implementation slice; target build and physical-device execution must pass before this backend is called supported.
+**Status:** first implementation slice; CI cross-build verified, physical-device validation pending.
+
+**Build evidence (2026-11-28):** the dedicated GitHub Actions cross-build completed successfully for `armv6k-nintendo-3ds` and uploaded `foundation-3ds-dual-screen-smoke`. The CI artifact contains a valid `.3dsx` file. This confirms compilation and packaging only; framebuffer layout, colors, touch coordinates, swaps and timing still require a run on physical 3DS hardware.
+
+- [Successful Nintendo 3DS cross-build run](https://github.com/danimesq/RustMultiConsoleFoundation/actions/runs/46206527380)
+
 
 ## 🌈 What exists in this slice
 
