@@ -15,7 +15,9 @@ pub(crate) fn rasterize(
     textures: &HashMap<TextureId, RgbaImage>,
 ) -> Result<Vec<u8>, RuntimeError> {
     if width == 0 || height == 0 {
-        return Err(RuntimeError::InvalidConfig("display dimensions must be non-zero"));
+        return Err(RuntimeError::InvalidConfig(
+            "display dimensions must be non-zero",
+        ));
     }
 
     let len = width
@@ -98,11 +100,7 @@ fn blit_texture(
     destination: Rect,
     flip_horizontal: bool,
 ) {
-    if destination.width == 0
-        || destination.height == 0
-        || image.width == 0
-        || image.height == 0
-    {
+    if destination.width == 0 || destination.height == 0 || image.width == 0 || image.height == 0 {
         return;
     }
 
@@ -111,12 +109,8 @@ fn blit_texture(
         return;
     }
 
-    let left = (destination.x as i64)
-        .max(0)
-        .min(surface_width as i64) as usize;
-    let top = (destination.y as i64)
-        .max(0)
-        .min(surface_height as i64) as usize;
+    let left = (destination.x as i64).max(0).min(surface_width as i64) as usize;
+    let top = (destination.y as i64).max(0).min(surface_height as i64) as usize;
     let right = (destination.x as i64 + destination.width as i64)
         .max(0)
         .min(surface_width as i64) as usize;
@@ -126,8 +120,8 @@ fn blit_texture(
 
     for y in top..bottom {
         let local_y = y as i64 - destination.y as i64;
-        let source_y = source.y as i64
-            + (local_y * source.height as i64 / destination.height as i64);
+        let source_y =
+            source.y as i64 + (local_y * source.height as i64 / destination.height as i64);
         if source_y < 0 || source_y >= image.height as i64 {
             continue;
         }
@@ -137,14 +131,13 @@ fn blit_texture(
             if flip_horizontal {
                 local_x = destination.width as i64 - 1 - local_x;
             }
-            let source_x = source.x as i64
-                + (local_x * source.width as i64 / destination.width as i64);
+            let source_x =
+                source.x as i64 + (local_x * source.width as i64 / destination.width as i64);
             if source_x < 0 || source_x >= image.width as i64 {
                 continue;
             }
 
-            let image_offset =
-                (source_y as usize * image.width as usize + source_x as usize) * 4;
+            let image_offset = (source_y as usize * image.width as usize + source_x as usize) * 4;
             let rgba = [
                 image.pixels[image_offset],
                 image.pixels[image_offset + 1],
@@ -156,23 +149,13 @@ fn blit_texture(
     }
 }
 
-fn blend_pixel(
-    surface: &mut [u8],
-    surface_width: usize,
-    x: usize,
-    y: usize,
-    rgba: [u8; 4],
-) {
+fn blend_pixel(surface: &mut [u8], surface_width: usize, x: usize, y: usize, rgba: [u8; 4]) {
     let offset = (y * surface_width + x) * 3;
     let alpha = rgba[3] as u32;
     let inverse_alpha = 255 - alpha;
 
     // The surface stores BGR8 while Foundation images and draw commands use RGBA8.
-    for (channel, source) in [
-        (0, rgba[2]),
-        (1, rgba[1]),
-        (2, rgba[0]),
-    ] {
+    for (channel, source) in [(0, rgba[2]), (1, rgba[1]), (2, rgba[0])] {
         let destination = surface[offset + channel] as u32;
         surface[offset + channel] =
             ((source as u32 * alpha + destination * inverse_alpha + 127) / 255) as u8;
@@ -208,11 +191,15 @@ pub(crate) fn copy_to_portrait_bgr8(
     let expected_source = physical_width
         .checked_mul(physical_height)
         .and_then(|pixels| pixels.checked_mul(3))
-        .ok_or(RuntimeError::InvalidConfig("source surface dimensions overflow"))?;
+        .ok_or(RuntimeError::InvalidConfig(
+            "source surface dimensions overflow",
+        ))?;
     let expected_target = expected_source;
 
     if physical_pixels.len() != expected_source || framebuffer.len() != expected_target {
-        return Err(RuntimeError::Host("3DS framebuffer dimensions do not match the logical display".into()));
+        return Err(RuntimeError::Host(
+            "3DS framebuffer dimensions do not match the logical display".into(),
+        ));
     }
 
     for y in 0..physical_height {
@@ -244,16 +231,18 @@ mod tests {
             },
         ];
         let pixels = rasterize(2, 2, &commands, &HashMap::new()).unwrap();
-        assert_eq!(pixels, vec![
-            30, 20, 10, 50, 100, 200,
-            30, 20, 10, 50, 100, 200,
-        ]);
+        assert_eq!(
+            pixels,
+            vec![30, 20, 10, 50, 100, 200, 30, 20, 10, 50, 100, 200,]
+        );
     }
 
     #[test]
     fn rectangles_clip_to_the_surface() {
         let commands = [
-            DrawCommand::Clear { rgba: [0, 0, 0, 255] },
+            DrawCommand::Clear {
+                rgba: [0, 0, 0, 255],
+            },
             DrawCommand::Rect {
                 rect: Rect::new(-1, -1, 2, 2),
                 rgba: [255, 0, 0, 255],
@@ -266,15 +255,7 @@ mod tests {
 
     #[test]
     fn texture_blit_supports_alpha_and_horizontal_flip() {
-        let image = RgbaImage::new(
-            2,
-            1,
-            vec![
-                255, 0, 0, 255,
-                0, 255, 0, 255,
-            ],
-        )
-        .unwrap();
+        let image = RgbaImage::new(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 255]).unwrap();
         let mut textures = HashMap::new();
         textures.insert(TextureId(1), image);
         let commands = [
@@ -307,18 +288,14 @@ mod tests {
     #[test]
     fn portrait_copy_rotates_physical_rows_into_memory_order() {
         // Physical surface is 3x2; each pixel is identified by a distinct marker.
-        let source = [
-            1, 0, 0, 2, 0, 0, 3, 0, 0,
-            4, 0, 0, 5, 0, 0, 6, 0, 0,
-        ];
+        let source = [1, 0, 0, 2, 0, 0, 3, 0, 0, 4, 0, 0, 5, 0, 0, 6, 0, 0];
         let mut target = [0_u8; 18];
         copy_to_portrait_bgr8(&source, 3, 2, &mut target).unwrap();
 
         // A 90-degree clockwise portrait transform, in row-major framebuffer order.
-        assert_eq!(target, [
-            4, 0, 0, 1, 0, 0,
-            5, 0, 0, 2, 0, 0,
-            6, 0, 0, 3, 0, 0,
-        ]);
+        assert_eq!(
+            target,
+            [4, 0, 0, 1, 0, 0, 5, 0, 0, 2, 0, 0, 6, 0, 0, 3, 0, 0,]
+        );
     }
 }
