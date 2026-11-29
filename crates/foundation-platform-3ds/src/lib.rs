@@ -28,7 +28,7 @@ mod horizon;
 #[cfg(all(target_os = "horizon", feature = "ctru"))]
 pub use horizon::ThreeDsHost;
 
-#[cfg(all(test, not(all(target_os = "horizon", feature = "ctru")))]
+#[cfg(all(test, not(all(target_os = "horizon", feature = "ctru"))))]
 mod tests {
     #[test]
     fn backend_is_gated_to_the_horizon_target() {
