@@ -11,9 +11,8 @@ use ctru::services::hid::{Hid, KeyPad};
 use foundation_runtime::{
     AudioRequest, ButtonState, Capabilities, CapabilityStatus, DisplayDescriptor,
     DisplayFrameOutput, DisplayId, DrawCommand, FrameOutput, InputSnapshot,
-    MultiDisplayFrameOutput, MultiDisplayRuntimeHost, PadDirection,
-    PlayerInputSnapshot, RgbaImage, RuntimeError, RuntimeHost, TextureId,
-    TextureRegistrar,
+    MultiDisplayFrameOutput, MultiDisplayRuntimeHost, PadDirection, PlayerInputSnapshot, RgbaImage,
+    RuntimeError, RuntimeHost, TextureId, TextureRegistrar,
 };
 
 use crate::{
@@ -47,11 +46,8 @@ impl ThreeDsHost {
     pub fn new() -> Result<Self, RuntimeError> {
         let apt = Apt::new().map_err(host_error)?;
         let hid = Hid::new().map_err(host_error)?;
-        let gfx = Gfx::with_formats_shared(
-            FramebufferFormat::Bgr8,
-            FramebufferFormat::Bgr8,
-        )
-        .map_err(host_error)?;
+        let gfx = Gfx::with_formats_shared(FramebufferFormat::Bgr8, FramebufferFormat::Bgr8)
+            .map_err(host_error)?;
 
         let displays = [
             DisplayDescriptor {
@@ -169,21 +165,16 @@ impl ThreeDsHost {
             .ok_or(RuntimeError::InvalidConfig("3DS framebuffer size overflow"))?;
 
         if framebuffer.ptr.is_null() {
-            return Err(RuntimeError::Host("libctru returned a null framebuffer pointer".into()));
+            return Err(RuntimeError::Host(
+                "libctru returned a null framebuffer pointer".into(),
+            ));
         }
 
         // SAFETY: the mutable Screen borrow owns the framebuffer for this scope;
         // ctru-rs documents the pointer and dimensions, and byte_len is derived
         // from those dimensions for the configured BGR8 format.
-        let target = unsafe {
-            std::slice::from_raw_parts_mut(framebuffer.ptr, byte_len)
-        };
-        copy_to_portrait_bgr8(
-            &physical_pixels,
-            width as usize,
-            height as usize,
-            target,
-        )?;
+        let target = unsafe { std::slice::from_raw_parts_mut(framebuffer.ptr, byte_len) };
+        copy_to_portrait_bgr8(&physical_pixels, width as usize, height as usize, target)?;
         drop(framebuffer);
 
         screen.flush_buffers();
