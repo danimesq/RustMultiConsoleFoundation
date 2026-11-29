@@ -105,3 +105,10 @@ Useful background:
 2. Add the citro3d/PICA200 accelerated renderer as an optional backend.
 3. Extend the 3DS host's storage and RomFS/save-data support.
 4. Add a separate Makerom packaging workflow for test-target CIA and CCI outputs after the homebrew .3dsx is stable.
+
+
+## 🌈 Bundled read-only assets (RomFS)
+
+`ThreeDsHost::new()` now attempts to mount the application's embedded RomFS and keeps the mount alive for the lifetime of the host. Consumers can inspect `romfs_is_mounted()` and `romfs_initialization_error()` for diagnostics. The mount is optional at the Foundation layer so generic dual-screen smoke applications can still run without packaged files; game consumers may read their files with ordinary `std::fs` paths such as `romfs:/game/Dados/Recursos.ini`.
+
+RomFS creation remains the responsibility of the consuming application's build/package pipeline. `.3dsx` applications can let `cargo-3ds` build the configured `romfs_dir`; Makerom consumers must pass a binary created from the same directory using `3dstool -cvtf romfs romfs.bin --romfs-dir romfs`, then provide it with Makerom's `-romfs romfs.bin` argument.

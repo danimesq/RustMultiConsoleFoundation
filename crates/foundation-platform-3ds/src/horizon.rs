@@ -9,6 +9,7 @@ use ctru::services::apt::Apt;
 use ctru::services::gfx::{Flush, Gfx, Screen, Swap};
 use ctru::services::gspgpu::FramebufferFormat;
 use ctru::services::hid::{Hid, KeyPad};
+use ctru::services::romfs::RomFS;
 use ctru::services::ndsp::{
     wave::{Status as WaveStatus, Wave},
     AudioFormat, AudioMix, InterpolationType, Ndsp, OutputMode,
@@ -75,6 +76,9 @@ pub struct ThreeDsHost {
     next_audio_clip_id: u64,
     // Keep each Wave alive until NDSP reports that its LINEAR buffer is no longer used.
     active_waves: Vec<ActiveWave>,
+    // Keep the RomFS mount alive for the entire application lifetime.
+    romfs: Option<RomFS>,
+    romfs_error: Option<String>,
     ndsp: Option<Ndsp>,
     ndsp_error: Option<String>,
 }
@@ -90,6 +94,14 @@ impl ThreeDsHost {
         // NDSP requires the user-dumped DSP firmware at sdmc:/3ds/dspfirm.cdc.
         // Keep the graphics/game host alive when it is missing, and report audio
         // as unavailable instead of aborting the whole application.
+        // RomFS is optional for generic Foundation consumers. A game that bundles
+        // assets can read them through `romfs:/`; without an archive, SD-card and
+        // fallback paths remain available.
+        let (romfs, romfs_error) = match RomFS::new() {
+            Ok(mount) => (Some(mount), None),
+            Err(error) => (None, Some(error.to_string())),
+        };
+
         let (ndsp, ndsp_error) = match Ndsp::new() {
             Ok(mut device) => {
                 device.set_output_mode(OutputMode::Stereo);
@@ -120,6 +132,8 @@ impl ThreeDsHost {
             hid,
             gfx,
             started_at: Instant::now(),
+            romfs,
+            romfs_error,
             textures: HashMap::new(),
             next_texture_id: 1,
             displays,
@@ -144,6 +158,16 @@ impl ThreeDsHost {
     /// Diagnostic returned when NDSP could not be initialized (usually missing DSP firmware).
     pub fn audio_initialization_error(&self) -> Option<&str> {
         self.ndsp_error.as_deref()
+    }
+
+    /// Whether the application's bundled read-only filesystem was mounted.
+    pub fn romfs_is_mounted(&self) -> bool {
+        self.romfs.is_some()
+    }
+
+    /// Diagnostic returned when the optional bundled RomFS could not be mounted.
+    pub fn romfs_initialization_error(&self) -> Option<&str> {
+        self.romfs_error.as_deref()
     }
 
     fn require_ndsp(&self) -> Result<&Ndsp, RuntimeError> {
