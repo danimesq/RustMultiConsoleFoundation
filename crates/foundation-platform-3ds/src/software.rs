@@ -259,7 +259,9 @@ mod tests {
         let mut textures = HashMap::new();
         textures.insert(TextureId(1), image);
         let commands = [
-            DrawCommand::Clear { rgba: [0, 0, 0, 255] },
+            DrawCommand::Clear {
+                rgba: [0, 0, 0, 255],
+            },
             DrawCommand::Texture {
                 texture: TextureId(1),
                 source: None,
