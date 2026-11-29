@@ -9,11 +9,11 @@ use ctru::services::apt::Apt;
 use ctru::services::gfx::{Flush, Gfx, Screen, Swap};
 use ctru::services::gspgpu::FramebufferFormat;
 use ctru::services::hid::{Hid, KeyPad};
-use ctru::services::romfs::RomFS;
 use ctru::services::ndsp::{
     wave::{Status as WaveStatus, Wave},
     AudioFormat, AudioMix, InterpolationType, Ndsp, OutputMode,
 };
+use ctru::services::romfs::RomFS;
 
 use foundation_runtime::{
     audio::{generate_beep_pcm, MIXER_CHANNELS, MIXER_RATE_HZ},
