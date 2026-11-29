@@ -155,12 +155,12 @@ mod tests {
  #[test] fn accepts_sling_config() {
   let c:AirConsoleExportConfig=toml::from_str(r#"
 schema-version=1
+bundle-dir="bundle"
+output-dir="out"
 [application]
 id="demo"
 name="Demo"
 title="Demo"
-bundle-dir="bundle"
-output-dir="out"
 [controller]
 layout="sling"
 [controller.actions]
@@ -176,12 +176,12 @@ secondary="B"
  #[test] fn rejects_bad_layout() {
   let c:AirConsoleExportConfig=toml::from_str(r#"
 schema-version=1
+bundle-dir="bundle"
+output-dir="out"
 [application]
 id="demo"
 name="Demo"
 title="Demo"
-bundle-dir="bundle"
-output-dir="out"
 [controller]
 layout="unsupported"
 [controller.actions]
