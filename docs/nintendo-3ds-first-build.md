@@ -50,7 +50,7 @@ cargo +nightly 3ds build \\
 Expected homebrew output:
 
 \`\`\`text
-target/armv6k-nintendo-3ds/release/dual_screen_smoke.3dsx
+target/armv6k-nintendo-3ds/release/examples/dual_screen_smoke.3dsx
 \`\`\`
 
 The build compiles the example for the target's \`armv6k-nintendo-3ds\` target. A normal host-side \`cargo build\` intentionally does not link ctru-rs because that dependency is gated to \`target_os = "horizon"\`.
