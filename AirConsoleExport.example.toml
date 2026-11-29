@@ -1,0 +1,18 @@
+# Run foundation-web-build first and set bundle-dir to its output directory.
+schema-version = 1
+[application]
+id = "street-chaves"
+name = "Street Chaves"
+title = "Street Chaves"
+bundle-dir = "dist/web"
+output-dir = "dist/airconsole"
+archive = "dist/airconsole.zip"
+[controller]
+layout = "sling"
+[controller.actions]
+up = "MOVE_UP"
+down = "MOVE_DOWN"
+left = "MOVE_LEFT"
+right = "MOVE_RIGHT"
+primary = "ATTACK"
+secondary = "JUMP"
