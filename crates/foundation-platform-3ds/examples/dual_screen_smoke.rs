@@ -6,8 +6,8 @@
 #[cfg(target_os = "horizon")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use foundation_platform_3ds::{
-        DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput, Runtime, RuntimeConfig,
-        ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
+        AudioRequest, DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput, Runtime,
+        RuntimeConfig, ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
     };
     use foundation_runtime::Rect;
 
@@ -27,6 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
 
+        let audio_ready = runtime.host().audio_initialization_error().is_none();
         let frame = runtime.step_multi_display(|context| {
             let pulse = ((context.frame_number / 20) % 2) as u8;
             MultiDisplayFrameOutput {
@@ -104,7 +105,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         ],
                     },
                 ],
-                audio: Vec::new(),
+                audio: if context.frame_number == 0 && audio_ready {
+                    vec![AudioRequest::Beep {
+                        frequency_hz: 880,
+                        duration_ms: 160,
+                    }]
+                } else {
+                    Vec::new()
+                },
             }
         })?;
 
