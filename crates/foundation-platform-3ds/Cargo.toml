@@ -1,0 +1,28 @@
+[package]
+name = "foundation-platform-3ds"
+version = "0.1.0"
+description = "Nintendo 3DS platform and software-rendering host for RustMultiConsoleFoundation"
+edition = "2021"
+license.workspace = true
+repository.workspace = true
+rust-version = "1.85"
+
+[lib]
+name = "foundation_platform_3ds"
+path = "src/lib.rs"
+
+[dependencies]
+foundation-runtime = { path = "../foundation-runtime" }
+
+# ctru-rs is only needed for an actual Horizon / Nintendo 3DS build.
+[target.'cfg(target_os = "horizon")'.dependencies]
+ctru = { package = "ctru-rs", git = "https://github.com/rust3ds/ctru-rs.git", rev = "9279f0808b66a7d13327123fd0f8c2a3838846f0", optional = true }
+
+[features]
+default = []
+ctru = ["dep:ctru"]
+
+[[example]]
+name = "dual_screen_smoke"
+path = "examples/dual_screen_smoke.rs"
+required-features = ["ctru"]
