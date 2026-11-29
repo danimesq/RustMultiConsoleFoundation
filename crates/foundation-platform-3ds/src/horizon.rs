@@ -1,16 +1,23 @@
 //! Horizon / Nintendo 3DS implementation of the Foundation host contracts.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ctru::services::apt::Apt;
 use ctru::services::gfx::{Flush, Gfx, Screen, Swap};
 use ctru::services::gspgpu::FramebufferFormat;
 use ctru::services::hid::{Hid, KeyPad};
+use ctru::linear::{LinearAllocation, LinearAllocator};
+use ctru::services::ndsp::{
+    wave::{Status as WaveStatus, Wave},
+    AudioFormat, AudioMix, InterpolationType, Ndsp, OutputMode,
+};
 
 use foundation_runtime::{
-    AudioRequest, ButtonState, Capabilities, CapabilityStatus, DisplayDescriptor,
-    DisplayFrameOutput, DisplayId, DrawCommand, FrameOutput, InputSnapshot,
+    audio::{generate_beep_pcm, MIXER_CHANNELS, MIXER_RATE_HZ},
+    AudioClipId, AudioClipRegistrar, AudioRequest, ButtonState, Capabilities, CapabilityStatus,
+    DisplayDescriptor, DisplayFrameOutput, DisplayId, DrawCommand, FrameOutput, InputSnapshot,
     MultiDisplayFrameOutput, MultiDisplayRuntimeHost, PadDirection, PlayerInputSnapshot, RgbaImage,
     RuntimeError, RuntimeHost, TextureId, TextureRegistrar,
 };
@@ -24,6 +31,30 @@ const TOP_WIDTH: u32 = 400;
 const TOP_HEIGHT: u32 = 240;
 const BOTTOM_WIDTH: u32 = 320;
 const BOTTOM_HEIGHT: u32 = 240;
+const NDSP_CHANNELS: u8 = 24;
+
+/// Buffer allocated in the 3DS LINEAR memory pool so the DSP can read it directly.
+struct LinearPcmBuffer(Vec<[i16; 2], LinearAllocator>);
+
+impl AsRef<[u8]> for LinearPcmBuffer {
+    fn as_ref(&self) -> &[u8] {
+        let byte_len = self.0.len() * std::mem::size_of::<[i16; 2]>();
+        // SAFETY: the vector contains initialized contiguous [i16; 2] frames; the
+        // byte view is read-only and has exactly the allocation's initialized length.
+        unsafe { std::slice::from_raw_parts(self.0.as_ptr().cast::<u8>(), byte_len) }
+    }
+}
+
+// SAFETY: the inner Vec is constructed exclusively with LinearAllocator below.
+unsafe impl LinearAllocation for LinearPcmBuffer {}
+
+type DspWave = Wave<LinearPcmBuffer>;
+
+struct ActiveWave {
+    channel_id: u8,
+    clip: Option<AudioClipId>,
+    wave: DspWave,
+}
 
 /// Foundation host for the original Nintendo 3DS / 2DS family.
 ///
@@ -39,6 +70,13 @@ pub struct ThreeDsHost {
     textures: HashMap<TextureId, RgbaImage>,
     next_texture_id: u64,
     displays: [DisplayDescriptor; 2],
+    // WAV samples are decoded once to Foundation's canonical 44.1 kHz S16 stereo.
+    audio_clips: HashMap<AudioClipId, Arc<[i16]>>,
+    next_audio_clip_id: u64,
+    // Keep each Wave alive until NDSP reports that its LINEAR buffer is no longer used.
+    active_waves: Vec<ActiveWave>,
+    ndsp: Option<Ndsp>,
+    ndsp_error: Option<String>,
 }
 
 impl ThreeDsHost {
@@ -48,6 +86,17 @@ impl ThreeDsHost {
         let hid = Hid::new().map_err(host_error)?;
         let gfx = Gfx::with_formats_shared(FramebufferFormat::Bgr8, FramebufferFormat::Bgr8)
             .map_err(host_error)?;
+
+        // NDSP requires the user-dumped DSP firmware at sdmc:/3ds/dspfirm.cdc.
+        // Keep the graphics/game host alive when it is missing, and report audio
+        // as unavailable instead of aborting the whole application.
+        let (ndsp, ndsp_error) = match Ndsp::new() {
+            Ok(mut device) => {
+                device.set_output_mode(OutputMode::Stereo);
+                (Some(device), None)
+            }
+            Err(error) => (None, Some(error.to_string())),
+        };
 
         let displays = [
             DisplayDescriptor {
@@ -74,6 +123,11 @@ impl ThreeDsHost {
             textures: HashMap::new(),
             next_texture_id: 1,
             displays,
+            audio_clips: HashMap::new(),
+            next_audio_clip_id: 1,
+            active_waves: Vec::new(),
+            ndsp,
+            ndsp_error,
         })
     }
 
@@ -85,6 +139,138 @@ impl ThreeDsHost {
     /// Wait for the LCD vertical blank interval.
     pub fn wait_for_vblank(&self) {
         self.gfx.wait_for_vblank();
+    }
+
+    /// Diagnostic returned when NDSP could not be initialized (usually missing DSP firmware).
+    pub fn audio_initialization_error(&self) -> Option<&str> {
+        self.ndsp_error.as_deref()
+    }
+
+    fn require_ndsp(&self) -> Result<&Ndsp, RuntimeError> {
+        self.ndsp.as_ref().ok_or_else(|| {
+            RuntimeError::Host(
+                self.ndsp_error.clone().unwrap_or_else(|| {
+                    "Nintendo 3DS NDSP service is unavailable".to_owned()
+                }),
+            )
+        })
+    }
+
+    fn reap_completed_waves(&mut self) {
+        let Some(ndsp) = self.ndsp.as_ref() else {
+            self.active_waves.clear();
+            return;
+        };
+
+        let mut index = 0;
+        while index < self.active_waves.len() {
+            if self.active_waves[index].wave.status() == WaveStatus::Done {
+                let channel_id = self.active_waves[index].channel_id;
+                if let Ok(mut channel) = ndsp.channel(channel_id) {
+                    channel.clear_queue();
+                }
+                self.active_waves.remove(index);
+            } else {
+                index += 1;
+            }
+        }
+    }
+
+    fn stop_clip(&mut self, clip: AudioClipId) -> Result<(), RuntimeError> {
+        let ndsp = self.require_ndsp()?;
+        let mut index = 0;
+        while index < self.active_waves.len() {
+            if self.active_waves[index].clip == Some(clip) {
+                let channel_id = self.active_waves[index].channel_id;
+                ndsp.channel(channel_id)
+                    .map_err(host_error)?
+                    .clear_queue();
+                self.active_waves.remove(index);
+            } else {
+                index += 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn stop_all_audio(&mut self) -> Result<(), RuntimeError> {
+        let ndsp = self.require_ndsp()?;
+        for channel_id in 0..NDSP_CHANNELS {
+            ndsp.channel(channel_id)
+                .map_err(host_error)?
+                .clear_queue();
+        }
+        self.active_waves.clear();
+        Ok(())
+    }
+
+    fn play_pcm(
+        &mut self,
+        clip: Option<AudioClipId>,
+        pcm: Arc<[i16]>,
+        looped: bool,
+    ) -> Result<(), RuntimeError> {
+        if pcm.len() < MIXER_CHANNELS || pcm.len() % MIXER_CHANNELS != 0 {
+            return Err(RuntimeError::InvalidConfig(
+                "Nintendo 3DS audio expects interleaved stereo PCM frames",
+            ));
+        }
+
+        self.require_ndsp()?;
+        self.reap_completed_waves();
+        if let Some(clip_id) = clip {
+            self.stop_clip(clip_id)?;
+        }
+
+        let channel_id = (0..NDSP_CHANNELS)
+            .find(|candidate| {
+                !self
+                    .active_waves
+                    .iter()
+                    .any(|active| active.channel_id == *candidate)
+            })
+            .unwrap_or_else(|| {
+                // A 3DS has 24 NDSP channels. Reclaim the oldest active voice when full.
+                self.active_waves.first().map(|active| active.channel_id).unwrap_or(0)
+            });
+
+        if let Some(index) = self
+            .active_waves
+            .iter()
+            .position(|active| active.channel_id == channel_id)
+        {
+            self.ndsp
+                .as_ref()
+                .expect("NDSP was checked above")
+                .channel(channel_id)
+                .map_err(host_error)?
+                .clear_queue();
+            self.active_waves.remove(index);
+        }
+
+        let mut linear_frames: Vec<[i16; 2], LinearAllocator> =
+            Vec::with_capacity_in(pcm.len() / MIXER_CHANNELS, LinearAllocator);
+        for frame in pcm.chunks_exact(MIXER_CHANNELS) {
+            linear_frames.push([frame[0], frame[1]]);
+        }
+        let buffer = LinearPcmBuffer(linear_frames);
+        let mut wave = Wave::new(buffer, AudioFormat::PCM16Stereo, looped);
+
+        let ndsp = self.ndsp.as_ref().expect("NDSP was checked above");
+        let mut channel = ndsp.channel(channel_id).map_err(host_error)?;
+        channel.init_parameters();
+        channel.set_format(AudioFormat::PCM16Stereo);
+        channel.set_interpolation(InterpolationType::Linear);
+        channel.set_sample_rate(MIXER_RATE_HZ as f32);
+        channel.set_mix(&AudioMix::default());
+        channel.queue_wave(&mut wave).map_err(host_error)?;
+
+        self.active_waves.push(ActiveWave {
+            channel_id,
+            clip,
+            wave,
+        });
+        Ok(())
     }
 
     fn button_state(held: KeyPad, down: KeyPad, up: KeyPad, mask: KeyPad) -> ButtonState {
@@ -212,9 +398,11 @@ impl RuntimeHost for ThreeDsHost {
             keyboard: CapabilityStatus::Unavailable,
             pointer: CapabilityStatus::Available,
             gamepad: CapabilityStatus::Available,
-            // NDSP playback is deliberately not advertised until the audio backend
-            // and user-supplied DSP firmware path are implemented and tested.
-            audio: CapabilityStatus::Unavailable,
+            audio: if self.ndsp.is_some() {
+                CapabilityStatus::Available
+            } else {
+                CapabilityStatus::Unavailable
+            },
             storage: CapabilityStatus::Unknown,
         }
     }
@@ -253,10 +441,30 @@ impl RuntimeHost for ThreeDsHost {
         self.present_top(&output.draw_commands)
     }
 
-    fn audio(&mut self, _request: &AudioRequest) -> Result<(), RuntimeError> {
-        Err(RuntimeError::Unsupported(
-            "Nintendo 3DS NDSP audio backend is not implemented in this slice",
-        ))
+    fn audio(&mut self, request: &AudioRequest) -> Result<(), RuntimeError> {
+        match request {
+            AudioRequest::Beep {
+                frequency_hz,
+                duration_ms,
+            } => self.play_pcm(
+                None,
+                Arc::from(generate_beep_pcm(*frequency_hz, *duration_ms)),
+                false,
+            ),
+            AudioRequest::PlayClip { clip, looped } => {
+                let pcm = self
+                    .audio_clips
+                    .get(clip)
+                    .cloned()
+                    .ok_or_else(|| RuntimeError::Host(format!(
+                        "unknown 3DS audio clip ID {}",
+                        clip.0
+                    )))?;
+                self.play_pcm(Some(*clip), pcm, *looped)
+            }
+            AudioRequest::StopClip { clip } => self.stop_clip(*clip),
+            AudioRequest::StopAll => self.stop_all_audio(),
+        }
     }
 }
 
@@ -306,6 +514,35 @@ impl TextureRegistrar for ThreeDsHost {
         self.next_texture_id = self.next_texture_id.saturating_add(1);
         self.textures.insert(id, image.clone());
         Ok(id)
+    }
+}
+
+impl AudioClipRegistrar for ThreeDsHost {
+    fn register_audio_clip(&mut self, pcm: Arc<[i16]>) -> Result<AudioClipId, RuntimeError> {
+        if pcm.len() < MIXER_CHANNELS || pcm.len() % MIXER_CHANNELS != 0 {
+            return Err(RuntimeError::InvalidConfig(
+                "Nintendo 3DS audio clips must be interleaved stereo PCM",
+            ));
+        }
+        let id = AudioClipId(self.next_audio_clip_id);
+        self.next_audio_clip_id = self.next_audio_clip_id.saturating_add(1);
+        self.audio_clips.insert(id, pcm);
+        Ok(id)
+    }
+}
+
+impl Drop for ThreeDsHost {
+    fn drop(&mut self) {
+        // NDSP must stop reading LINEAR buffers before their Rust owners are dropped.
+        if let Some(ndsp) = self.ndsp.as_ref() {
+            for channel_id in 0..NDSP_CHANNELS {
+                if let Ok(mut channel) = ndsp.channel(channel_id) {
+                    channel.clear_queue();
+                }
+            }
+        }
+        self.active_waves.clear();
+        self.ndsp.take();
     }
 }
 
