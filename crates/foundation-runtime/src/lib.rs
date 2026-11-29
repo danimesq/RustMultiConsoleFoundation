@@ -9,6 +9,9 @@ use std::time::Duration;
 /// Shared, backend-neutral PCM mixer. It has no windowing or device dependency.
 pub mod audio;
 
+/// Normalized touchscreen/stylus input shared by console and remote-controller adapters.
+pub mod touch_input;
+
 /// Portable manifest builder and validation for WebAssembly exports.
 pub mod web_export;
 
