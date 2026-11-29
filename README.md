@@ -27,7 +27,7 @@ Consumers depend on Foundation types and the optional `native-sdl3` feature. The
 
 ## 🌈 Packaging
 
-The Foundation includes a Rust packaging adapter powered by [Cargo Packager](https://github.com/crabnebula-dev/cargo-packager). It currently exposes a Foundation-owned CLI and a library API for reading TOML configuration and generating platform packages.
+The Foundation includes a Rust packaging adapter powered by [Cargo Packager](https://github.com/crabnebula-dev/cargo-packager). It exposes Foundation-owned CLIs and library APIs for native installers, WebAssembly publishing, and Nintendo 3DS homebrew images.
 
 ### Windows NSIS installer
 
@@ -43,33 +43,35 @@ cargo run -p foundation-packaging -- --config Packager.toml
 
 The generated installer is written to the configured `out-dir`. Cargo Packager does not compile the game automatically in this integration: the game build must finish before packaging begins.
 
-The adapter pins Cargo Packager to version `0.11.8` and disables its CLI feature because the Foundation calls its Rust library API directly. The external NSIS/WiX toolchain and target-specific requirements remain separate prerequisites.
-
 ### WebAssembly browser build
 
-Foundation also owns a source-driven Web build. Unlike the native installer step above, this pipeline compiles the consumer's Rust source itself, then generates JavaScript/WASM glue, an HTML shell, the resource package, a versioned manifest and an optional ZIP archive.
-
-Install the browser target and a `wasm-bindgen` CLI version that matches the consumer's `wasm-bindgen` crate:
+Foundation owns a source-driven Web build. It compiles the consumer's Rust source, generates JavaScript/WASM glue and an HTML shell, stages resources, and writes a deployable directory plus an optional ZIP archive.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli
+cargo run -p foundation-packaging --bin foundation-web-build -- --config FoundationWebBuild.toml
 ```
 
-Add a `FoundationWebBuild.toml` to the game repository with its Cargo package/crate name, features, source-asset root, resource mappings, HTML title/canvas, bootstrap module and output paths. Then invoke Foundation:
+See [Foundation WebAssembly export and browser runtime](docs/web-canvas2d-webaudio.md).
+
+### Nintendo 3DS homebrew packages
+
+Foundation now owns the shared CCI/CIA packaging stage used after Rust3DS compilation:
+
+- `.3dsx`: produced by `cargo-3ds build`, remains independently usable.
+- `.3ds`: test-target CCI/NCSD image generated through Foundation + Makerom.
+- `.cia`: installable test-target Home Menu package generated through Foundation + Makerom.
 
 ```sh
-cargo run -p foundation-packaging --bin foundation-web-build -- \
-  --config FoundationWebBuild.toml
+cargo run -p foundation-packaging --bin foundation-3ds-packager -- --config Foundation3dsPackage.toml
 ```
 
-Foundation runs `cargo build --target wasm32-unknown-unknown`, runs `wasm-bindgen`, stages the source assets using `WebExportBuilder`, generates `index.html`, and writes both the deployable directory and the requested ZIP. Consumers do not pass a precompiled WASM file to Foundation and do not own the packaging command.
+The configuration supplies the target ELF, staged RomFS directory, optional SMDH/BNR metadata, and output directory. Foundation creates the RomFS archive with dnasdw/3dstool, generates the homebrew RSF, invokes Makerom for both formats, and validates the outputs. A test-target `.3ds` is **not** a retail-signed Nintendo game card. See [Nintendo 3DS CCI/CIA packaging](docs/nintendo-3ds-cci-cia-packaging.md) and [Nintendo 3DS first build](docs/nintendo-3ds-first-build.md).
 
-See [Foundation WebAssembly export and browser runtime](docs/web-canvas2d-webaudio.md) for the configuration schema and example.
+## 🌈 Nintendo 3DS platform
 
-## 🌈 Nintendo 3DS first implementation
-
-The optional `foundation-platform-3ds` crate now provides a Horizon host with dual-display BGR8 software rendering, normalized input and NDSP PCM playback through LINEAR wave buffers. The dual-screen smoke conditionally plays a short diagnostic beep when DSP firmware is available. It is isolated from the SDL3 and browser hosts. See [Nintendo 3DS first build](docs/nintendo-3ds-first-build.md) for the DSP firmware requirement, cross-build commands, the `.3dsx` artifact and the remaining hardware/PICA200 work.
+The optional `foundation-platform-3ds` crate provides a Horizon host with dual-display BGR8 software rendering, normalized input, RomFS mounting and NDSP PCM playback through LINEAR wave buffers. The dual-screen smoke conditionally plays a diagnostic beep when DSP firmware is available. Physical-console testing, PICA200 acceleration and broader hardware capability detection remain separate validation tracks.
 
 ## 🌈 Documentation
 
@@ -77,7 +79,9 @@ The optional `foundation-platform-3ds` crate now provides a Horizon host with du
 - [Foundation runtime API](docs/foundation-runtime-api.md)
 - [Native SDL3 host](docs/native-sdl3-host.md)
 - [Multi-console foundation: architecture and scope](docs/multi-console-foundation.md)
-- [Nintendo 3DS backend and multi-display plan](docs/nintendo-3ds-backend.md) — Rust3DS toolchain, dependency inventory, dual-display/touch contracts, PICA200 graphics, NDSP audio and staged hardware validation.
+- [Nintendo 3DS CCI/CIA packaging](docs/nintendo-3ds-cci-cia-packaging.md)
+- [Nintendo 3DS backend and multi-display plan](docs/nintendo-3ds-backend.md)
+- [Nintendo 3DS first build](docs/nintendo-3ds-first-build.md)
 - [Multi-backend platform abstraction and target-specific SDL selection](docs/multi-backend-platform-abstraction.md)
 - [Reproducible builds: architecture and implementation plan](docs/reproducible-builds-plan.md)
 - [Target platform and toolchain matrix](docs/target-platform-matrix.md)
@@ -91,4 +95,4 @@ The optional `foundation-platform-3ds` crate now provides a Horizon host with du
 
 ## 🌈 Research status
 
-The Foundation now has one executable native desktop backend. Other operating systems, console platforms, browser hosts, gamepad input and legacy targets remain separate validation tracks. An implemented SDL3 desktop host does not imply that those other targets are ready.
+The Foundation has one executable native desktop backend, a browser host, an initial Nintendo 3DS Horizon host and target-specific packaging adapters. Physical 3DS execution, PICA200 acceleration, and support for other console platforms remain separate validation tracks. An implemented backend or packager does not imply that every target is production-ready.
