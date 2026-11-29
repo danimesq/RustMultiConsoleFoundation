@@ -7,8 +7,9 @@
 mod software;
 
 pub use foundation_runtime::{
-    DisplayDescriptor, DisplayFrameOutput, DisplayId, MultiDisplayFrameOutput,
-    MultiDisplayRuntimeHost, Runtime, RuntimeConfig, RuntimeError, RuntimeHost, TextureRegistrar,
+    DisplayDescriptor, DisplayFrameOutput, DisplayId, DrawCommand, MultiDisplayFrameOutput,
+    MultiDisplayRuntimeHost, Rect, Runtime, RuntimeConfig, RuntimeError, RuntimeHost,
+    TextureRegistrar,
 };
 
 /// Logical display mapped to the physical upper LCD (400x240).
