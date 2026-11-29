@@ -67,6 +67,10 @@ Foundation runs `cargo build --target wasm32-unknown-unknown`, runs `wasm-bindge
 
 See [Foundation WebAssembly export and browser runtime](docs/web-canvas2d-webaudio.md) for the configuration schema and example.
 
+## 🌈 Nintendo 3DS first implementation
+
+The optional `foundation-platform-3ds` crate now contains the first Horizon platform and software-graphics bring-up. It is intentionally isolated from the SDL3 and browser hosts. See [Nintendo 3DS first build](docs/nintendo-3ds-first-build.md) for prerequisites, cross-build commands, the dual-screen smoke example and current limitations. A dedicated GitHub Actions workflow cross-compiles the `.3dsx` artifact.
+
 ## 🌈 Documentation
 
 - [Rust Gaming Eclipse: shared architecture and integration contract](docs/rust-gaming-eclipse.md)
