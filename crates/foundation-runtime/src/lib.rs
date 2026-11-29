@@ -3,6 +3,7 @@
 //! Game consumers depend on these types, not SDL, Orbital, browser, or console SDKs.
 //! The optional native-sdl3 feature supplies one concrete desktop host.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Shared, backend-neutral PCM mixer. It has no windowing or device dependency.
@@ -345,6 +346,26 @@ pub enum AudioRequest {
     PlayClip { clip: AudioClipId, looped: bool },
     StopClip { clip: AudioClipId },
     StopAll,
+}
+
+
+/// Optional resource-registration extension for hosts that can play decoded PCM.
+///
+/// WAV decoding is shared by all hosts, so consumers can register local game audio
+/// without knowing whether the device is SDL, WebAudio or Nintendo NDSP.
+pub trait AudioClipRegistrar {
+    /// Store canonical 44.1 kHz signed 16-bit interleaved stereo samples.
+    fn register_audio_clip(&mut self, pcm: Arc<[i16]>) -> Result<AudioClipId, RuntimeError>;
+
+    /// Decode a WAV through Foundation's shared decoder, then register its PCM.
+    fn register_wav_bytes(
+        &mut self,
+        bytes: &[u8],
+        volume_percent: i32,
+    ) -> Result<AudioClipId, RuntimeError> {
+        let pcm = audio::decode_wav_pcm(bytes, volume_percent).map_err(RuntimeError::Host)?;
+        self.register_audio_clip(Arc::from(pcm))
+    }
 }
 
 /// Context passed to the consumer's per-frame update callback.
