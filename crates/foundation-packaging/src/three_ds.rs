@@ -86,7 +86,7 @@ pub fn package_3ds_images(config: &ThreeDsPackageConfig) -> Result<ThreeDsPackag
 
 fn package_in_temp(config: &ThreeDsPackageConfig, output: &Path, temp: &Path) -> Result<ThreeDsPackageOutputs> {
     let romfs = temp.join("romfs.bin");
-    run(Command::new(&config.three_ds_tool)
+    run(&mut Command::new(&config.three_ds_tool)
         .arg("-cvtf").arg("romfs").arg(&romfs)
         .arg("--romfs-dir").arg(&config.romfs_dir), "3dstool RomFS creation")?;
     require_file(&romfs, "generated RomFS")?;
