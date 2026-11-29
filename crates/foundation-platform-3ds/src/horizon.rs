@@ -301,8 +301,9 @@ impl ThreeDsHost {
     }
 
     fn player_input(held: KeyPad, down: KeyPad, up: KeyPad) -> PlayerInputSnapshot {
-        // StreetChaves' four ordinary attack slots map to A, B, X and Y.
-        let keys = [KeyPad::A, KeyPad::B, KeyPad::X, KeyPad::Y];
+        // StreetChaves' four attack slots map to A/B/X/Y. L and R are
+        // auxiliary preview buttons and remain outside the combat action slots.
+        let keys = [KeyPad::A, KeyPad::B, KeyPad::X, KeyPad::Y, KeyPad::L, KeyPad::R];
         let mut snapshot = PlayerInputSnapshot {
             direction: Self::direction(held),
             ..PlayerInputSnapshot::default()
