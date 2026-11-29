@@ -6,8 +6,8 @@
 #[cfg(target_os = "horizon")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use foundation_platform_3ds::{
-        DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput,
-        Runtime, RuntimeConfig, ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
+        DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput, Runtime, RuntimeConfig,
+        ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
     };
     use foundation_runtime::Rect;
 
@@ -119,7 +119,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(not(target_os = "horizon"))]
 fn main() {
-    eprintln!(
-        "This example must be cross-compiled for armv6k-nintendo-3ds with cargo-3ds."
-    );
+    eprintln!("This example must be cross-compiled for armv6k-nintendo-3ds with cargo-3ds.");
 }
