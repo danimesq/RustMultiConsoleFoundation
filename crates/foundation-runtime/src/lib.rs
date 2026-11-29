@@ -585,6 +585,12 @@ mod tests {
     }
 
     #[test]
+    fn default_display_frame_targets_the_primary_display() {
+        let frame = DisplayFrameOutput::default();
+        assert_eq!(frame.display, DisplayId::PRIMARY);
+    }
+
+    #[test]
     fn rgba_image_rejects_truncated_pixel_buffers() {
         assert!(RgbaImage::new(2, 2, vec![0; 15]).is_err());
         assert_eq!(RgbaImage::new(1, 1, vec![0, 1, 2, 3]).unwrap().pixels.len(), 4);
