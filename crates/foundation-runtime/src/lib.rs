@@ -283,7 +283,7 @@ pub struct FrameOutput {
 ///
 /// IDs describe presentation destinations, not physical screen names. A single-screen
 /// host normally exposes the primary constant; a dual-screen host may expose both constants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DisplayId(pub u16);
 
 impl DisplayId {
