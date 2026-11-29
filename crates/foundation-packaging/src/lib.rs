@@ -7,6 +7,9 @@
 /// Source-driven WebAssembly compilation and Web package publishing.
 pub mod web_build;
 
+/// AirConsole main-screen/controller packaging.
+pub mod airconsole;
+
 /// Nintendo 3DS test-target CCI and CIA image packaging.
 pub mod three_ds;
 
