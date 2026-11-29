@@ -1,106 +1,107 @@
-# 🌈 Nintendo 3DS first build: Foundation platform and graphics
+# 🌈 Nintendo 3DS: Foundation platform, graphics and audio
 
-**Status:** first implementation slice; CI cross-build verified, physical-device validation pending.
+**Status:** the Horizon host, software renderer and NDSP backend have cross-compiled. Physical-device testing is still pending.
 
-**Build evidence (2026-11-28):** the dedicated GitHub Actions cross-build completed successfully for `armv6k-nintendo-3ds` and uploaded `foundation-3ds-dual-screen-smoke`. The CI artifact contains a valid `.3dsx` file. This confirms compilation and packaging only; framebuffer layout, colors, touch coordinates, swaps and timing still require a run on physical 3DS hardware.
+## 🌈 What this backend provides
 
-- [Successful Nintendo 3DS cross-build run](https://github.com/danimesq/RustMultiConsoleFoundation/actions/runs/46206527380)
+The optional **foundation-platform-3ds** crate keeps Horizon-specific code outside the platform-neutral runtime and the SDL3/Canvas hosts.
 
+- Initializes APT lifecycle, HID, GFX and NDSP through ctru-rs/libctru.
+- Exposes the top LCD (400×240) and bottom touchscreen LCD (320×240) as separate Foundation displays.
+- Maps D-pad/Circle Pad, A/B/X/Y, L/R, touchscreen and START into normalized Foundation input.
+- Renders Foundation Clear, Rect and Texture commands into the two BGR8 CPU framebuffers.
+- Implements a CPU software renderer with RGBA texture registration, alpha blending, sprite source rectangles and horizontal flipping.
+- Converts Foundation's canonical 44.1 kHz signed 16-bit stereo PCM clips into LINEAR-memory NDSP wave buffers.
+- Handles play, loop, stop-clip, stop-all and beep requests.
+- Keeps the game/video host running if NDSP cannot initialize, and reports audio as unavailable.
 
-## 🌈 What exists in this slice
+The dual-screen example draws separate content on both screens and emits one short diagnostic beep on the first frame when NDSP initialized successfully. A missing DSP firmware file does not prevent the graphics smoke test from running.
 
-The optional \`foundation-platform-3ds\` crate introduces a Horizon host without adding Nintendo SDK dependencies to the platform-neutral runtime or desktop/browser hosts.
+## 🌈 Audio setup and DSP firmware
 
-- Initializes the application lifecycle with \`Apt\`, input with \`Hid\`, and graphics with \`Gfx\`.
-- Exposes two Foundation display IDs: primary/top (400×240) and secondary/bottom (320×240).
-- Maps D-pad/Circle Pad, A/B/X/Y, touchscreen and START into Foundation input snapshots.
-- Implements a small CPU renderer for Foundation \`Clear\`, \`Rect\` and \`Texture\` commands.
-- Renders each display into its own BGR8 framebuffer through ctru-rs/libctru.
-- Includes a dual-screen smoke example with distinct content on both displays.
+NDSP requires DSP firmware dumped from a real 3DS. The ctru-rs documentation says that libctru expects:
 
-This is deliberately not the citro3d/PICA200 GPU backend yet. It is a small software-rendering proof that minimizes SDK surface area and makes the display contract testable. The renderer does not enable stereoscopic output.
+~~~text
+sdmc:/3ds/dspfirm.cdc
+~~~
+
+Use a homebrew utility such as DSP1 on your own console to dump the firmware. The Foundation does not bundle this firmware. With the file absent, the display host continues to work, ThreeDsHost::audio_initialization_error() exposes the reason, and RuntimeHost::capabilities().audio reports audio as unavailable.
+
+Audio clips registered through AudioClipRegistrar are decoded by Foundation's shared WAV decoder into 44.1 kHz stereo PCM. NDSP uses LINEAR-allocated wave buffers and retains each buffer until playback completes or its channel queue is cleared. This is important: libctru requires queued wave metadata and sample memory to remain alive during playback.
 
 ## 🌈 Host setup
 
-Install the devkitPro 3DS toolchain and libraries on the build machine. On a supported devkitPro installation, the required package group is:
+Install the devkitPro 3DS toolchain and libraries on the build machine:
 
-\`\`\`sh
+~~~sh
 sudo dkp-pacman -S 3ds-dev
-\`\`\`
-
-Install Rust Nightly and cargo-3ds:
-
-\`\`\`sh
 rustup toolchain install nightly
 cargo install --locked cargo-3ds
-\`\`\`
+~~~
 
-The Rust3DS setup guide should be followed for the host's PATH, devkitARM, LLVM/bindgen and native library configuration:
+Follow the Rust3DS getting-started guide for devkitARM, PATH, LLVM/bindgen and the native libraries:
+
 - [Rust3DS getting started](https://github.com/rust3ds/ctru-rs/wiki/Getting-Started)
-- [cargo-3ds usage](https://github.com/rust3ds/cargo-3ds)
-- [Rust target details](https://doc.rust-lang.org/rustc/platform-support/armv6k-nintendo-3ds.html)
+- [cargo-3ds](https://github.com/rust3ds/cargo-3ds)
+- [ctru-rs NDSP documentation](https://rust3ds.github.io/ctru-rs/crates/ctru/services/ndsp/index.html)
+- [Rust armv6k-nintendo-3ds target](https://doc.rust-lang.org/rustc/platform-support/armv6k-nintendo-3ds.html)
 
 ## 🌈 Build
 
 From the Foundation repository root:
 
-\`\`\`sh
-cargo +nightly 3ds build \\
-  --package foundation-platform-3ds \\
-  --features ctru \\
-  --example dual_screen_smoke \\
+~~~sh
+cargo +nightly 3ds build \
+  --package foundation-platform-3ds \
+  --features ctru \
+  --example dual_screen_smoke \
   --release
-\`\`\`
+~~~
 
-Expected homebrew output:
+Expected file:
 
-\`\`\`text
+~~~text
 target/armv6k-nintendo-3ds/release/examples/dual_screen_smoke.3dsx
-\`\`\`
-
-The build compiles the example for the target's \`armv6k-nintendo-3ds\` target. A normal host-side \`cargo build\` intentionally does not link ctru-rs because that dependency is gated to \`target_os = "horizon"\`.
+~~~
 
 ## 🌈 Run on a console
 
-With a homebrew-enabled 3DS on the same network and the Rust3DS \`3dslink\` workflow available:
+With a homebrew-enabled 3DS on the same network and the Rust3DS 3dslink workflow available:
 
-\`\`\`sh
-cargo +nightly 3ds run \\
-  --address <3DS-IP> \\
-  --package foundation-platform-3ds \\
-  --features ctru \\
-  --example dual_screen_smoke \\
+~~~sh
+cargo +nightly 3ds run \
+  --address <3DS-IP> \
+  --package foundation-platform-3ds \
+  --features ctru \
+  --example dual_screen_smoke \
   --release
-\`\`\`
+~~~
 
-The example draws a fighter-like composition on the upper screen and four independent color panels on the lower screen. START exits. The lower display also reads touchscreen coordinates.
+The upper screen shows the first smoke composition; the lower screen has an independent 320×240 layout and touchscreen marker. If NDSP initialized, a short 880 Hz diagnostic tone plays at startup. START exits.
 
-A physical console run is still required to verify the framebuffer memory orientation, visible colors, buffer swaps, touch positions and frame pacing. CI can establish cross-compilation, but cannot replace that hardware test.
+A physical console run is still required to verify framebuffer orientation, visible colors, buffer swaps, touch positions, audio output and frame pacing. CI proves cross-compilation and packaging, not hardware execution.
 
-## 🌈 Current limitations
+## 🌈 Renderer and hardware limits
 
-- NDSP audio is not enabled in this first graphics slice. The backend reports audio unavailable rather than pretending that an audio device works. A later audio PR must initialize NDSP, handle bounded PCM buffers and explain the user-provided DSP firmware requirement.
-- The CPU renderer is a bring-up path. PICA200/citro3d acceleration is a later optimization.
-- Stereoscopic left/right rendering is not implemented.
-- 3DS model differences and New 3DS-only capabilities are not detected yet.
-- Storage, RomFS and saves are not implemented by this slice.
-- The backend uses CPU framebuffer memory. It does not use VRAM render targets.
-- No physical hardware test result is claimed by this document.
+- The current renderer is CPU-based. It is a bring-up path, not the PICA200 GPU backend.
+- citro3d/PICA200 acceleration and stereoscopic left/right rendering are future work.
+- Storage, RomFS and save data are not implemented yet.
+- New 3DS-only capabilities are not detected.
+- No physical 3DS execution result is claimed by this document.
+
+## 🌈 About .3dsx, .cia and .3ds
+
+cargo-3ds build creates a homebrew .3dsx executable. It does not create a retail game-card image. To make an installable Home Menu package, a later packaging step can use the generated target ELF plus an icon, banner and Makerom metadata to create a test-target CIA. To create a CCI/.3ds container, Makerom can wrap a CXI/NCCH executable in an NCSD/CCI image. This is a packaging step separate from Rust compilation; a test-target image is not a retail-signed Nintendo game card.
+
+Useful background:
+
+- [cargo-3ds build/run commands](https://github.com/rust3ds/cargo-3ds)
+- [Makerom formats and target modes](https://github.com/3DSGuy/Project_CTR/blob/master/makerom/README.md)
+- [NCSD/CCI image format](https://www.3dbrew.org/wiki/NCSD)
 
 ## 🌈 Next implementation gates
 
-1. Build the \`.3dsx\` in the dedicated CI workflow.
-2. Test the artifact in Citra/Lime3DS where the chosen environment supports the current homebrew output.
-3. Test on physical 3DS hardware with 3dslink or SD-card installation.
-4. Verify display color/channel order and pixel rotation from a photographed/screenshot result.
-5. Add NDSP PCM output with the correct firmware diagnostic.
-6. Add a separate citro3d backend when the software-renderer contract is stable.
-7. Integrate StreetChavesRust through Foundation's public APIs only.
-
-## 🌈 Upstream references
-
-- [ctru-rs](https://github.com/rust3ds/ctru-rs)
-- [ctru-rs dual-screen example](https://github.com/rust3ds/ctru-rs/blob/master/ctru-rs/examples/hello-both-screens.rs)
-- [ctru-rs bitmap framebuffer example](https://github.com/rust3ds/ctru-rs/blob/master/ctru-rs/examples/gfx-bitmap.rs)
-- [cargo-3ds](https://github.com/rust3ds/cargo-3ds)
-- [Foundation Nintendo 3DS backend architecture](nintendo-3ds-backend.md)
+1. Verify the dual-screen image and NDSP diagnostic beep on physical hardware.
+2. Add the citro3d/PICA200 accelerated renderer as an optional backend.
+3. Extend the 3DS host's storage and RomFS/save-data support.
+4. Add a separate Makerom packaging workflow for test-target CIA and CCI outputs after the homebrew .3dsx is stable.
