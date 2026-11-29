@@ -85,7 +85,7 @@ A physical console run is still required to verify framebuffer orientation, visi
 
 - The current renderer is CPU-based. It is a bring-up path, not the PICA200 GPU backend.
 - citro3d/PICA200 acceleration and stereoscopic left/right rendering are future work.
-- Storage, RomFS and save data are not implemented yet.
+- Read-only RomFS mounting is implemented; writable storage, save data and broader filesystem APIs remain future work.
 - New 3DS-only capabilities are not detected.
 - No physical 3DS execution result is claimed by this document.
 
@@ -111,7 +111,7 @@ Useful background:
 
 `ThreeDsHost::new()` now attempts to mount the application's embedded RomFS and keeps the mount alive for the lifetime of the host. Consumers can inspect `romfs_is_mounted()` and `romfs_initialization_error()` for diagnostics. The mount is optional at the Foundation layer so generic dual-screen smoke applications can still run without packaged files; game consumers may read their files with ordinary `std::fs` paths such as `romfs:/game/Dados/Recursos.ini`.
 
-RomFS creation remains the responsibility of the consuming application's build/package pipeline. `.3dsx` applications can let `cargo-3ds` build the configured `romfs_dir`; Makerom consumers must pass a binary created from the same directory using `3dstool -cvtf romfs romfs.bin --romfs-dir romfs`, then provide it with Makerom's `-romfs romfs.bin` argument.
+For `.3dsx`, `cargo-3ds` embeds the configured `romfs_dir`. For `.3ds` and `.cia`, the Foundation packaging adapter creates a RomFS binary from that same directory with dnasdw/3dstool and passes it to Makerom using `-romfs`. See [the CCI/CIA packaging guide](nintendo-3ds-cci-cia-packaging.md).
 
 
 ## 🌈 Foundation-owned CCI/CIA packaging
