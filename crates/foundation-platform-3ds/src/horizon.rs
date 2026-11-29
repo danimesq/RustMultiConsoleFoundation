@@ -178,11 +178,9 @@ impl ThreeDsHost {
 
     fn stop_clip(&mut self, clip: AudioClipId) -> Result<(), RuntimeError> {
         let Some(ndsp) = self.ndsp.as_ref() else {
-            return Err(RuntimeError::Host(
-                self.ndsp_error.clone().unwrap_or_else(|| {
-                    "Nintendo 3DS NDSP service is unavailable".to_owned()
-                }),
-            ));
+            return Err(RuntimeError::Host(self.ndsp_error.clone().unwrap_or_else(
+                || "Nintendo 3DS NDSP service is unavailable".to_owned(),
+            )));
         };
 
         // Borrow the disjoint NDSP and active-wave fields separately. ctru-rs
@@ -202,11 +200,9 @@ impl ThreeDsHost {
 
     fn stop_all_audio(&mut self) -> Result<(), RuntimeError> {
         let Some(ndsp) = self.ndsp.as_ref() else {
-            return Err(RuntimeError::Host(
-                self.ndsp_error.clone().unwrap_or_else(|| {
-                    "Nintendo 3DS NDSP service is unavailable".to_owned()
-                }),
-            ));
+            return Err(RuntimeError::Host(self.ndsp_error.clone().unwrap_or_else(
+                || "Nintendo 3DS NDSP service is unavailable".to_owned(),
+            )));
         };
         for channel_id in 0..NDSP_CHANNELS {
             ndsp.channel(channel_id).map_err(host_error)?.clear_queue();
