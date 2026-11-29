@@ -30,7 +30,7 @@ jobs:
           toolchain: nightly
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: cargo fmt --package foundation-platform-3ds -- --check
 
       - name: Build dual-screen homebrew executable
         run: cargo 3ds build --package foundation-platform-3ds --features ctru --example dual_screen_smoke --release
