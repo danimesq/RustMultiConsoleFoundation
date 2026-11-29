@@ -4,7 +4,6 @@
 //! renderer for the console's BGR8 framebuffers. Game consumers continue to use
 //! Foundation-owned display IDs, draw commands, audio clips and normalized input snapshots.
 
-
 mod software;
 
 pub use foundation_runtime::{
