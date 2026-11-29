@@ -8,7 +8,7 @@ on:
       - "crates/foundation-platform-3ds/**"
       - ".github/workflows/nintendo-3ds.yml"
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - "Cargo.toml"
       - "crates/foundation-runtime/**"
