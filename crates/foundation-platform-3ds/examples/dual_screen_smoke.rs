@@ -6,7 +6,7 @@
 #[cfg(target_os = "horizon")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use foundation_platform_3ds::{
-        DisplayFrameOutput, DisplayId, DrawCommand, MultiDisplayFrameOutput,
+        DisplayFrameOutput, DrawCommand, MultiDisplayFrameOutput,
         Runtime, RuntimeConfig, ThreeDsHost, DISPLAY_BOTTOM, DISPLAY_TOP,
     };
     use foundation_runtime::Rect;
