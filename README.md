@@ -91,6 +91,7 @@ The optional `foundation-platform-3ds` crate provides a Horizon host with dual-d
 - [Byte-perfect ROM reconstruction and C-to-Rust research](docs/byte-perfect-rom-reconstruction.md)
 - [Impossible Engine compiler architecture](docs/impossible-engine-architecture.md)
 - [Built-in multiPong reference game and Rust Pong research](docs/builtin-multipong-reference.md)
+- [Atari 2600 ROM backend and multiPong integration](docs/atari2600-pong-backend.md)
 - [Bevy integration strategy](docs/bevy-integration-strategy.md)
 
 ## 🌈 Research status
