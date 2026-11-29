@@ -25,3 +25,7 @@ path = "src/web_main.rs"
 [[bin]]
 name = "foundation-3ds-packager"
 path = "src/three_ds_main.rs"
+
+[[bin]]
+name = "foundation-airconsole-export"
+path = "src/airconsole_main.rs"
