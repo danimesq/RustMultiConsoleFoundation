@@ -1,5 +1,9 @@
 [workspace]
-members = ["crates/foundation-packaging", "crates/foundation-runtime", "crates/foundation-platform-3ds"]
+members = [
+    "crates/foundation-packaging",
+    "crates/foundation-runtime",
+    "crates/foundation-platform-3ds",
+]
 resolver = "2"
 
 [workspace.package]
