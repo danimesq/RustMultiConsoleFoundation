@@ -48,5 +48,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: foundation-3ds-dual-screen-smoke
-          path: target/armv6k-nintendo-3ds/release/dual_screen_smoke.3dsx
+          path: target/armv6k-nintendo-3ds/release/examples/dual_screen_smoke.3dsx
           if-no-files-found: error
