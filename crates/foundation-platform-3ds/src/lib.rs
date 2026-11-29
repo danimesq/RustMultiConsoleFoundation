@@ -2,14 +2,16 @@
 //!
 //! The first backend uses ctru-rs/libctru for Horizon services and a small CPU
 //! renderer for the console's BGR8 framebuffers. Game consumers continue to use
-//! Foundation-owned display IDs, draw commands and normalized input snapshots.
+//! Foundation-owned display IDs, draw commands, audio clips and normalized input snapshots.
+
+#![cfg_attr(all(target_os = "horizon", feature = "ctru"), feature(allocator_api))]
 
 mod software;
 
 pub use foundation_runtime::{
-    DisplayDescriptor, DisplayFrameOutput, DisplayId, DrawCommand, MultiDisplayFrameOutput,
-    MultiDisplayRuntimeHost, Rect, Runtime, RuntimeConfig, RuntimeError, RuntimeHost,
-    TextureRegistrar,
+    AudioClipId, AudioClipRegistrar, AudioRequest, DisplayDescriptor, DisplayFrameOutput,
+    DisplayId, DrawCommand, MultiDisplayFrameOutput, MultiDisplayRuntimeHost, Rect, Runtime,
+    RuntimeConfig, RuntimeError, RuntimeHost, TextureRegistrar,
 };
 
 /// Logical display mapped to the physical upper LCD (400x240).
