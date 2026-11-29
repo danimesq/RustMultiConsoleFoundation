@@ -69,7 +69,7 @@ See [Foundation WebAssembly export and browser runtime](docs/web-canvas2d-webaud
 
 ## 🌈 Nintendo 3DS first implementation
 
-The optional `foundation-platform-3ds` crate now contains the first Horizon platform and software-graphics bring-up. It is intentionally isolated from the SDL3 and browser hosts. See [Nintendo 3DS first build](docs/nintendo-3ds-first-build.md) for prerequisites, cross-build commands, the dual-screen smoke example and current limitations. A dedicated GitHub Actions workflow cross-compiles the `.3dsx` artifact.
+The optional `foundation-platform-3ds` crate now provides a Horizon host with dual-display BGR8 software rendering, normalized input and NDSP PCM playback through LINEAR wave buffers. The dual-screen smoke conditionally plays a short diagnostic beep when DSP firmware is available. It is isolated from the SDL3 and browser hosts. See [Nintendo 3DS first build](docs/nintendo-3ds-first-build.md) for the DSP firmware requirement, cross-build commands, the `.3dsx` artifact and the remaining hardware/PICA200 work.
 
 ## 🌈 Documentation
 
