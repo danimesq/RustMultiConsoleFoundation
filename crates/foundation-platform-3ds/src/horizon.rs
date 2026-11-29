@@ -239,10 +239,6 @@ impl RuntimeHost for ThreeDsHost {
         let up = self.hid.keys_up();
         let (touch_x, touch_y) = self.hid.touch_position();
 
-        let direction_keys =
-            KeyPad::DPAD_UP | KeyPad::DPAD_DOWN | KeyPad::DPAD_LEFT | KeyPad::DPAD_RIGHT
-            | KeyPad::CPAD_UP | KeyPad::CPAD_DOWN | KeyPad::CPAD_LEFT | KeyPad::CPAD_RIGHT;
-
         Ok(InputSnapshot {
             up: Self::button_state(held, down, up, KeyPad::DPAD_UP | KeyPad::CPAD_UP),
             down: Self::button_state(held, down, up, KeyPad::DPAD_DOWN | KeyPad::CPAD_DOWN),
