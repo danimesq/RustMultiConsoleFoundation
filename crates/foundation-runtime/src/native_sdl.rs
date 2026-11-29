@@ -571,6 +571,24 @@ impl crate::TextureRegistrar for Sdl3Host {
     }
 }
 
+impl crate::AudioClipRegistrar for Sdl3Host {
+    fn register_audio_clip(
+        &mut self,
+        pcm: std::sync::Arc<[i16]>,
+    ) -> Result<AudioClipId, RuntimeError> {
+        if self.audio_stream.is_none() {
+            return Err(RuntimeError::Unsupported("audio output is unavailable"));
+        }
+        if pcm.len() < MIXER_CHANNELS || pcm.len() % MIXER_CHANNELS != 0 {
+            return Err(RuntimeError::InvalidConfig("stereo PCM must contain complete frames"));
+        }
+        let id = AudioClipId(self.next_clip_id);
+        self.next_clip_id = self.next_clip_id.saturating_add(1);
+        self.clips.insert(id, pcm);
+        Ok(id)
+    }
+}
+
 fn host_error(error: impl std::fmt::Display) -> RuntimeError {
     RuntimeError::Host(error.to_string())
 }
