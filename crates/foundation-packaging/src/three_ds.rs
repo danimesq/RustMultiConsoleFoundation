@@ -54,6 +54,14 @@ pub fn load_3ds_config(path: impl AsRef<Path>) -> Result<ThreeDsPackageConfig> {
     config.output_dir = resolve(base, config.output_dir);
     config.smdh = config.smdh.map(|p| resolve(base, p));
     config.banner = config.banner.map(|p| resolve(base, p));
+    // Environment overrides let CI and local callers inject toolchain paths
+    // without rewriting the project-owned TOML configuration.
+    if let Some(path) = std::env::var_os("MAKEROM") {
+        config.makerom = PathBuf::from(path);
+    }
+    if let Some(path) = std::env::var_os("THREEDSTOOL") {
+        config.three_ds_tool = PathBuf::from(path);
+    }
     Ok(config)
 }
 
