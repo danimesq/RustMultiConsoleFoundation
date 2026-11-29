@@ -2,11 +2,11 @@
 
 ##🌈 Status and decision
 
-**Decision (2026-11-24):** RustMultiConsoleFoundation will ship with its own built-in Pong game, named **multiPong**. It is the Foundation's canonical reference application and conformance game.
+**Decision (2026-11-24, extended 2026-11-29):** RustMultiConsoleFoundation will ship with its built-in Pong game, named **multiPong**. It is the Foundation's canonical reference consumer and conformance game. Its portable rules and fixtures must converge with the ImpossibleEngine Pong authoring project; the editor project is not a second, independently evolving Pong implementation.
 
 This document records the product decision, the technical rationale, the diagnostic mode, the subsystems multiPong is intended to exercise, research into existing Rust Pong repositories, and the proposed implementation strategy.
 
-This is an architectural decision and research plan. It does **not** mean that multiPong has already been implemented or that any target has been validated.
+This is an architectural decision and research plan. It does **not** mean that multiPong has already been implemented or that any target has been validated. The checked main branches of ImpossibleEngine and this Foundation repository currently contain the architecture documents but no tracked runnable Pong project/game implementation.
 
 ##🌈 Why Pong is the right reference game
 
@@ -30,8 +30,9 @@ A successful Pong run is evidence that the specific exercised path works. It doe
 
 The intended relationship is:
 
-- **RustMultiConsoleFoundation** owns the platform abstractions, target selection, capability reporting, asset adaptation, and build/packaging integration.
-- **multiPong** ships in the Foundation repository as its built-in reference game and exercises those public abstractions.
+- **ImpossibleEngine** owns the editor-authored Pong project, project semantics, logical objects, Event Sheets, asset identities and sparse target variants.
+- **RustMultiConsoleFoundation** owns the portable runtime contracts, target profiles, capability reporting, asset/render lowering, toolchains and build/packaging integration.
+- **multiPong** is the Foundation reference consumer and conformance workload. It must use the same semantic rules and deterministic fixtures as the ImpossibleEngine Pong project, rather than becoming a divergent second game.
 - **StreetChavesRust** and **PointBlankRust** remain independent consumer games. They should not need to depend on multiPong to use the Foundation.
 
 The governing principle remains:
@@ -240,15 +241,15 @@ The goal is one multiPong game, not three separate ports that happen to share a 
 
 1. **Platform-neutral simulation:** ball/paddle state, collision, scoring, match states, deterministic stepping, and game rules. No SDL, Bevy, Rapier, browser DOM, PSP SDK, or framebuffer APIs in this layer.
 2. **Input action model:** normalize keyboard, touch, gamepad, browser events, and PSP controls into game actions such as move-up, move-down, confirm, pause, and diagnostics-toggle.
-3. **Rendering contract:** the game emits a small set of drawing primitives or render commands. Desktop, mobile, Web, and PSP adapters translate these into their native presentation path.
+3. **Rendering contract:** the game emits target-neutral render intent. Desktop, mobile, Web and 3DS adapters translate it into their native presentation path; retro-console compilers lower it into target-specific tiles, sprites, playfield data, scanline schedules or kernels.
 4. **Clock/timing contract:** simulation uses a controlled timestep; each platform supplies monotonic time/frame scheduling. Avoid letting browser animation callbacks or PSP hardware ticks define game rules.
 5. **Audio contract:** gameplay emits sound intents; an available target audio adapter plays them. Missing audio must not prevent the game from running.
 6. **Capability and diagnostics contract:** Foundation reports the actual backend, display/resolution, input devices, audio state, runtime capabilities, fallbacks, and warnings. multiPong displays those reports without probing platform APIs itself.
-7. **Target-specific packaging/build:** each target has its own toolchain, output format, and validation evidence while consuming the same game rules.
+7. **Target-specific packaging/build:** each target has its own toolchain, output format and validation evidence while consuming the same game rules. Atari 2600 produces a ROM through a dedicated TIA-aware compiler; NES and Commodore 64 need separate PPU/APU/mapper and 6510/VIC-II/SID/CIA backends.
 
 This is the intended convergence: share the game model and public Foundation contracts, not necessarily every low-level implementation detail. The PSP adapter may require `no_std`-compatible dependencies and a different presentation path; the Web adapter may use wasm-bindgen/browser APIs; desktop/mobile adapters may use other Foundation-selected backends. These differences are isolated below the game-facing API.
 
-The desired product path is to demonstrate the same multiPong rules on **desktop, mobile, Web, and PSP**, with each target marked only after it has actually built and been tested. The selected reference repositories directly demonstrate Web and PSP approaches; they do not, by themselves, prove mobile support. Mobile is a Foundation target to implement and validate separately.
+The desired product path is to demonstrate the same multiPong rules on **native desktop, Web, and Nintendo 3DS through Foundation**, while adding Atari 2600 as a generated-ROM target. The current 3DS platform/package work is not proof that Pong itself has been game-tested there. Atari 2600 is a separate experimental compiler path; NES and Commodore 64 are planned independent follow-up targets. Each target must be marked only after its own build and gameplay validation. Mobile and PSP remain separate Foundation targets to implement and validate.
 
 ###🌈 Suggested study order
 
@@ -279,8 +280,9 @@ Before copying code, assets, tests, or substantial structure from any project:
 4. Connect it to the Foundation's public rendering, input, timing, audio, lifecycle, and capability interfaces.
 5. Add the diagnostic overlay using Foundation-reported runtime information.
 6. Run native desktop first, then WASM and Redox/Orbital when their adapters are ready.
-7. Add specialized console/embedded targets only when their toolchains and runtime adapters are independently validated.
-8. Publish a per-target conformance report; never infer a successful port from compilation alone.
+7. Add the Atari 2600 ROM compiler as a separate target backend; keep scanline scheduling and TIA kernel generation inside Foundation, never in the authoring project.
+8. Add NES and Commodore 64 only through their own target-specific graphics, audio, memory and packaging backends.
+9. Publish a per-target conformance report; never infer a successful port from compilation alone.
 
 ##🌈 References
 
